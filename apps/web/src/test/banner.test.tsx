@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { Notice, ViewDataEnvelope } from '@mpd/contracts';
+import { MemoryRouter } from 'react-router';
 import { EnvelopeBanner, isStatusNotice } from '../components/state';
 
 const env = (over: Partial<ViewDataEnvelope<unknown>>, notices: Notice[] = []): ViewDataEnvelope<unknown> =>
@@ -35,6 +36,11 @@ describe('EnvelopeBanner: status dipisah dari catatan kualitas data', () => {
     render(<EnvelopeBanner env={env({ freshness: 'stale', state: 'stale' }, [N('TOO_OLD', 'Data hari ini berumur 90 menit; rekaman terakhir ditampilkan, bukan data real-time.')])} />);
     expect(screen.getByRole('status')).toHaveTextContent('Data terlambat');
     expect(screen.getByRole('status')).toHaveTextContent('bukan data real-time');
+  });
+  it('data terlambat memberi tautan ke Settings saat di dalam router', () => {
+    render(<MemoryRouter><EnvelopeBanner env={env({ freshness: 'stale', state: 'stale' }, [N('PARTIAL_FRESHNESS', 'Data 2 mesin tertunda: M01 (update 06:40, 3 jam 0 mnt lalu).')])} /></MemoryRouter>);
+    expect(screen.getByRole('status')).toHaveTextContent('M01');
+    expect(screen.getByRole('link', { name: 'Atur batas waktu data' })).toHaveAttribute('href', '/settings');
   });
   it('tanpa masalah dan tanpa catatan: tidak merender apa pun', () => {
     const { container } = render(<EnvelopeBanner env={env({})} />);

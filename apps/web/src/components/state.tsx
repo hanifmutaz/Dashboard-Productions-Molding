@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Notice, ViewDataEnvelope } from '@mpd/contracts';
+import { Link, useInRouterContext } from 'react-router';
 import { ApiFailure } from '../lib/api';
 
 interface EnvelopeBannerProps {
@@ -24,6 +25,7 @@ const noteLabel = (n: Notice) => NOTE_LABELS[n.code] ?? n.code;
 /** Dua bagian terpisah: (1) baris status kesegaran/sumber data, (2) catatan kualitas data yang bisa dilipat.
  * Status tidak lagi ikut memerah hanya karena ada catatan kualitas data. */
 export function EnvelopeBanner({ env, error, onRetry, retrying = false }: EnvelopeBannerProps) {
+  const inRouter = useInRouterContext();
   const failure = Boolean(error) || env?.state === 'error';
   const unavailable = env?.state === 'unavailable' || env?.freshness === 'unavailable';
   const uncertain = env?.freshness === 'unknown';
@@ -47,6 +49,9 @@ export function EnvelopeBanner({ env, error, onRetry, retrying = false }: Envelo
             <strong>{title}</strong>
             {description && <span> · {description}</span>}
             {!error && env?.sourceUpdatedAt && <span> · Update sumber terakhir <time dateTime={env.sourceUpdatedAt} className="mono">{new Date(env.sourceUpdatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>}
+            {inRouter && !error && statusNotices.some((n) => n.code === 'STALE' || n.code === 'TOO_OLD' || n.code === 'PARTIAL_FRESHNESS') && (
+              <span> · <Link className="lnk" to="/settings">Atur batas waktu data</Link></span>
+            )}
             {rid && <span> · Request ID <span className="mono">{rid}</span></span>}
           </div>
           {(failure || unavailable) && onRetry && (

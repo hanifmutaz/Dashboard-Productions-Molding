@@ -30,13 +30,24 @@ export function applyFreshness(records: SourceRecord[], now: Date, th: { stale: 
     byMachine.set(record.machineNo, group);
   }
   if (byMachine.size > 1) {
-    const summaries = [...byMachine.values()].map((group) => applyFreshness(group, now, th, tzOffsetMinutes, dayStartHour));
+    const entries = [...byMachine.entries()];
+    const summaries = entries.map(([, group]) => applyFreshness(group, now, th, tzOffsetMinutes, dayStartHour));
     const kept = new Set(summaries.flatMap((summary) => summary.records));
     const issues = summaries.filter((summary) => summary.freshness !== 'current');
     const omitted = todays.length - kept.size;
     const freshness = issues.length === 0 ? 'current' : kept.size ? 'stale'
       : summaries.some((summary) => summary.freshness === 'unknown') ? 'unknown' : 'unavailable';
-    const notices = issues.length ? [{ code: 'PARTIAL_FRESHNESS', message: `Data ${issues.length} mesin tertunda atau belum dapat diverifikasi.${omitted ? ` ${omitted} catatan hari ini tidak ditampilkan.` : ''}${summaries.some(x => x.notices.some(n => n.code === 'TOO_OLD')) ? ' Ada rekaman terakhir yang melewati batas unavailable; bukan data real-time.' : ''}` }] : [];
+    const hhmm = (iso: string) => new Date(Date.parse(iso) + tzOffsetMinutes * 60_000).toISOString().slice(11, 16);
+    const detail = entries.flatMap(([machineNo, group], i) => {
+      if (summaries[i]!.freshness === 'current') return [];
+      const stamps = group.map((r) => (r.updatedAt ? Date.parse(r.updatedAt) : NaN)).filter(Number.isFinite);
+      if (!stamps.length) return [`${machineNo} (waktu update tidak ada)`];
+      const last = Math.max(...stamps);
+      const age = Math.round((now.getTime() - last) / 60_000);
+      return [`${machineNo} (update ${hhmm(new Date(last).toISOString())}, ${age >= 120 ? `${Math.floor(age / 60)} jam ${age % 60} mnt` : `${age} mnt`} lalu)`];
+    });
+    const tooOld = summaries.some((x) => x.notices.some((n) => n.code === 'TOO_OLD'));
+    const notices = issues.length ? [{ code: 'PARTIAL_FRESHNESS', message: `Data ${issues.length} mesin tertunda atau belum dapat diverifikasi: ${detail.join(', ')}.${omitted ? ` ${omitted} catatan hari ini tidak ditampilkan.` : ''}${tooOld ? ` Ada rekaman terakhir yang melewati batas ${th.unavailable} menit; bukan data real-time.` : ''}` }] : [];
     return { freshness, sourceUpdatedAt: newest, records: records.filter((r) => r.date !== today || kept.has(r)), notices };
   }
   const stamps = todays.map((r) => (r.updatedAt ? Date.parse(r.updatedAt) : NaN));
