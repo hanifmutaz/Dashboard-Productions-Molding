@@ -114,7 +114,7 @@ export interface SalesView {
   byPart: SalesPartRow[];
 }
 
-/** Scrap (Q-009): NG (gram) ConMas -> kg; Rp = gram x harga material per gram (part -> material, Master Data). Rumus nilai PROPOSED.
+/** Scrap (Q-009): NG (gram) ConMas -> kg; Rp = gram x harga material per gram (part -> material, Master Data). Rumus nilai APPROVED owner 2026-11-30.
  *  Record tanpa NG gram atau tanpa harga material tidak dihitung sebagai 0: gram-nya dilaporkan di unvaluedGram / recordsWithoutGram.
  *  Ratio = scrap value / sales hanya dari record yang punya keduanya (agar pembilang dan penyebut sebanding). */
 export interface ScrapPeriodRow { key: string; hasValuation?: boolean; scrapGram: number; scrapValue: number; unvaluedGram: number; ratio: Metric; materials: { code: string | null; value: number }[] }

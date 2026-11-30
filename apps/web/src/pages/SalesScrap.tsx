@@ -9,10 +9,7 @@ import { PeriodCompare } from '../components/PeriodCompare';
 import { salesRows, scrapRows } from '../lib/compareRows';
 import { EnvelopeBanner, emptyMsg } from '../components/state';
 
-/** Ubah ke true HANYA setelah approver Quality/Finance menyetujui rumus nilai Scrap (Q-009). Menghapus banner dan label "menunggu persetujuan". */
-const SCRAP_FORMULA_APPROVED = false;
-
-/* Sales: rumus final (Q-009, owner 2026-11-18). Scrap: NG gram ConMas x harga material per gram (Master Data); rumus nilai PROPOSED, menunggu approver Quality/Finance.
+/* Sales: rumus final (Q-009, owner 2026-11-18). Scrap: NG gram ConMas x harga material per gram (Master Data); rumus nilai & ratio APPROVED owner 2026-11-30.
  * No placeholder numbers: nilai yang belum ada tampil "—" + alasan, bukan 0. */
 const monthLbl = (k: string) => { const [y, m] = k.split('-'); return `${MN[Number(m) - 1] ?? k} ${y ?? ''}`; };
 
@@ -104,7 +101,6 @@ export function ScrapPage() {
           <Kpi l="Scrap ratio" v={v.ratio.value === null ? '—' : v.ratio.value.toFixed(2)} u={v.ratio.value === null ? undefined : '%'} title={v.ratio.reason ?? undefined} desc="scrap value ÷ sales value" />
         </div>
       ) : q.isPending ? <SkelDeck n={3} /> : <div className="deck"><EmptyDeck labels={['Scrap value', 'Scrap weight', 'Scrap ratio']} msg={msg} /></div>}
-      {v && !SCRAP_FORMULA_APPROVED && <div className="banner w" role="status"><b>Rumus nilai Scrap belum disetujui Quality/Finance.</b> Angka Rp dan rasio bersifat sementara. Harga dan mapping part-material mengikuti tanggal efektif produksi; nilai sebelum histori dimulai tidak ditebak.</div>}
       {v?.priceUnitSuspect && <div className="banner w" role="status"><b>Cek satuan harga material.</b> Ada harga material ≥ Rp 10.000 per gram, yang tidak wajar untuk resin; kemungkinan harga di CSV per kg. Kalau benar, Scrap value dan ratio terlihat 1.000× terlalu besar. Perbaiki di <Link className="lnk" to="/master-data">Master Data</Link>.</div>}
       {v && v.unvaluedGram > 0 && <div className="banner w" role="status">{fmt(v.unvaluedGram)} gram scrap berasal dari part tanpa material atau material tanpa harga di <Link className="lnk" to="/master-data">Master Data</Link>. Gram itu tercatat di Scrap weight tetapi tidak dihitung ke Scrap value (bukan dianggap Rp 0).</div>}
       {v && v.recordsWithoutGram > 0 && <div className="banner w" role="status">{fmt(v.recordsWithoutGram)} dari {fmt(v.recordsTotal)} record produksi belum punya NG (gram) di ConMas. Record itu tidak dihitung sebagai scrap 0.</div>}
@@ -129,7 +125,7 @@ export function ScrapPage() {
           <DataTable wrapClass="tw st1" cols={partCols} rows={v?.byPart ?? []} rowKey={(p) => p.dpNo ?? '—'} sort={{ k: 'value', asc: false }} empty={msg || 'Tidak ada data untuk filter ini'} />
         </div></div>
       </div>
-      <div className="note"><b>Scrap kg</b> = NG (gram) ConMas ÷ 1.000. <b>Scrap value</b> = NG (gram) × harga material per gram (part → material → harga, dikelola di <Link className="lnk" to="/master-data">Master Data</Link>). <b>Scrap ratio</b> = scrap value ÷ sales value × 100, hanya dari record yang punya keduanya. Sumber gram dikonfirmasi owner 2026-11-18.{SCRAP_FORMULA_APPROVED ? '' : ' Rumus nilai & ratio masih menunggu approver Quality/Finance (Q-009).'} Angka ditampilkan tanpa pembulatan Rupiah sampai Q-003 ditetapkan.</div>
+      <div className="note"><b>Scrap kg</b> = NG (gram) ConMas ÷ 1.000. <b>Scrap value</b> = NG (gram) × harga material per gram (part → material → harga, dikelola di <Link className="lnk" to="/master-data">Master Data</Link>). <b>Scrap ratio</b> = scrap value ÷ sales value × 100, hanya dari record yang punya keduanya. Sumber gram dikonfirmasi owner 2026-11-18. Rumus nilai & ratio disetujui owner 2026-11-30 (Q-009). Angka ditampilkan tanpa pembulatan Rupiah sampai Q-003 ditetapkan.</div>
     </div></section>
   );
 }

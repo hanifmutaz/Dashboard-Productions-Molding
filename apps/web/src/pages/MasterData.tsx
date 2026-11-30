@@ -258,7 +258,7 @@ export function MasterDataPage() {
                 return saveMats.mutateAsync({ materials: [...uniq.values()], partMaterials: [...mapped.values()] }).then(() => undefined);
               }}
               template={() => downloadCsv('master_data_material.csv', [['No', 'DP Part', 'Part Name', 'DP Material', 'Material Name', 'Price material/g'], ...parts.map((p, i) => { const m = p.materialCode ? matBy.get(p.materialCode) : undefined; return [i + 1, p.dpNo, p.name, m?.code ?? '', m?.name ?? '', m?.pricePerGram ?? '']; })])} />
-            <div className="card"><div className="ch"><div><h3>Material &amp; price</h3><p>Scrap value formula is pending approval (Q-009)</p></div></div>
+            <div className="card"><div className="ch"><div><h3>Material &amp; price</h3><p>Scrap value = NG (gram) × price per gram · formula approved (Q-009)</p></div></div>
               <div className="cb" style={{ padding: 'var(--s-size-12) 0 0' }}>
                 <div className="tw"><table>
                   <thead><tr><th className="nos">DP Material</th><th className="nos">Material Name</th><th className="nos n">Parts</th><th className="nos n">Price material/g</th></tr></thead>

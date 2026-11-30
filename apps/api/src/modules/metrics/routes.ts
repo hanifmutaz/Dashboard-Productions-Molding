@@ -130,7 +130,7 @@ export function metricsRoutes(repos: Repos, conmas: ConmasSource, cache: Metrics
     }));
   });
 
-  /** Scrap: NG (gram) ConMas x harga material per gram (Master Data: part -> material). Rumus nilai PROPOSED (menunggu approver Quality/Finance). */
+  /** Scrap: NG (gram) ConMas x harga material per gram (Master Data: part -> material). Rumus nilai APPROVED owner 2026-11-30. */
   r.get('/v1/monitoring/scrap', requirePermission(PERMISSIONS.viewScrap), async (req, res) => {
     const range = rangeOf(req);
     const [partRows, matRows] = await Promise.all([repos.master.parts(), repos.master.materials()]);

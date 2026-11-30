@@ -373,7 +373,7 @@ export function buildSales(records: SourceRecord[], prices: ReadonlyMap<string, 
   };
 }
 
-// ---------------- Scrap (Q-009; rumus nilai PROPOSED) ----------------
+// ---------------- Scrap (Q-009; rumus nilai APPROVED owner 2026-11-30) ----------------
 export interface ScrapPart { materialCode: string | null; pricePerPcs: number | null }
 export interface ScrapMaterial { name: string; pricePerGram: number | null }
 /** Per-material price above this (Rp/gram) is implausible for moulding resin and usually means the CSV price is per kg. */

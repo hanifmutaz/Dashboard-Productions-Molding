@@ -4,7 +4,7 @@ import { metric, type Metric } from '@mpd/contracts';
  * Owner 2026-11-17: OEE / Availability / Performance are NOT computed here; they are read from ConMas (see aggregateRate)
  * and hourly output = sum of the five QTY PCS slots per hour block.
  * Sales: APPROVED owner 2026-11-18 (Q-009 selesai untuk Sales). Scrap: sumber gram dari ConMas dikonfirmasi owner 2026-11-18, rumus
- * scrap value & ratio masih menunggu approver Quality/Finance (PROPOSED); dipakai oleh /v1/monitoring/scrap (buildScrap) dengan label PROPOSED di UI. */
+ * scrap value & ratio APPROVED owner 2026-11-30; dipakai oleh /v1/monitoring/scrap (buildScrap). */
 
 export const NOT_APPROVED = 'Rumus belum disetujui (Q-003)';
 
@@ -36,17 +36,17 @@ export const salesValue = (goodQty: number | null, pricePerPcs: number | null): 
   if (pricePerPcs === null) return metric(null, 'Harga/PCS belum diisi di Master Data');
   return metric(goodQty * pricePerPcs);
 };
-/** Scrap (kg) = NG (gram) ConMas / 1000 (sumber & satuan gram dikonfirmasi owner 2026-11-18; rumus nilai PROPOSED). */
+/** Scrap (kg) = NG (gram) ConMas / 1000 (sumber & satuan gram dikonfirmasi owner 2026-11-18; rumus nilai APPROVED owner 2026-11-30). */
 export const scrapKg = (ngGram: number | null): Metric =>
   ngGram === null ? metric(null, 'NG (gram) belum tersedia dari ConMas') : ngGram < 0 ? metric(null, 'NG (gram) tidak valid') : metric(ngGram / 1000);
-/** Scrap value (Rp) = NG (gram) × harga material per gram (Master Data: part -> material -> price_per_gram). PROPOSED. */
+/** Scrap value (Rp) = NG (gram) × harga material per gram (Master Data: part -> material -> price_per_gram). APPROVED owner 2026-11-30. */
 export const scrapValue = (ngGram: number | null, pricePerGram: number | null): Metric => {
   if (ngGram === null) return metric(null, 'NG (gram) belum tersedia dari ConMas');
   if (ngGram < 0) return metric(null, 'NG (gram) tidak valid');
   if (pricePerGram === null) return metric(null, 'Harga material per gram belum diisi di Master Data');
   return metric(ngGram * pricePerGram);
 };
-/** Scrap ratio (%) = scrap value / sales value × 100 (definisi Molding; nilai scrap PROPOSED). */
+/** Scrap ratio (%) = scrap value / sales value × 100 (definisi Molding; APPROVED owner 2026-11-30). */
 export const scrapRatio = (scrapValueRp: number | null, salesValueRp: number | null): Metric => {
   if (scrapValueRp === null || salesValueRp === null) return metric(null, 'Scrap value atau Sales value tidak tersedia');
   return salesValueRp > 0 ? metric((scrapValueRp / salesValueRp) * 100) : metric(null, 'Sales = 0');
