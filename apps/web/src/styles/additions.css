@@ -150,3 +150,17 @@ button.pct.lk{border:0;font:inherit}
 .pcmp-wrap tbody tr:hover td, .pcmp-wrap tbody tr:hover td.cur { background: var(--surface-3); }
 .pcmp-wrap td.pcmp-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--s-size-13); font-weight: var(--c-font-weight-600); }
 .pcmp-skel { display: inline-block; width: var(--s-size-48); height: var(--s-size-12); vertical-align: middle; }
+
+/* Banner status (satu baris) + catatan kualitas data yang bisa dilipat */
+.env-banners{display:flex;flex-direction:column;gap:var(--s-size-8)}
+.status-line{min-width:0}
+.notes-banner{padding:0}
+.notes-banner summary{display:flex;align-items:center;gap:var(--s-size-8);padding:var(--s-size-8) var(--s-size-14);cursor:pointer;list-style:none;border-radius:var(--r)}
+.notes-banner summary::-webkit-details-marker{display:none}
+.notes-banner summary::before{content:"\25B8";display:inline-block;transition:transform .15s}
+.notes-banner[open] summary::before{transform:rotate(90deg)}
+.notes-banner summary:focus-visible{outline:var(--s-size-2) solid var(--primary);outline-offset:calc(var(--s-size-2) * -1)}
+.notes-count{display:inline-grid;place-items:center;min-width:var(--s-size-20);height:var(--s-size-20);padding:0 var(--s-size-6);border-radius:var(--s-size-10);background:var(--warn);color:var(--surface);font-size:var(--s-size-11);font-weight:var(--c-font-weight-700)}
+.notes-labels{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.notes-banner[open] .notes-labels{display:none}
+.notes-banner ul{margin:0;padding:0 var(--s-size-14) var(--s-size-10) var(--s-size-32);display:flex;flex-direction:column;gap:var(--s-size-4)}

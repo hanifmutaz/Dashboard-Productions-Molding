@@ -139,7 +139,7 @@ export function SettingsPage() {
             <div className="card settings-section" id="st-data" hidden={active !== 'st-data'}><div className="ch"><div><h3>Data freshness</h3><p>When the dashboard warns that ConMas data may be out of date</p></div></div>
               <div className="cb"><div className="form f3">
                 {field('cfSt', 'Show delayed (tertunda) after', 'min', (d) => d.data.stale, (d, v) => { d.data.stale = v; }, { min: 5, max: 240 })}
-                {field('cfSu', 'Hide values (unavailable) after', 'min', (d) => d.data.unavailable, (d, v) => { d.data.unavailable = v; }, { min: 10, max: 1440 }, 'Values older than this are not shown')}
+                {field('cfSu', 'Flag as not real-time (bukan real-time) after', 'min', (d) => d.data.unavailable, (d, v) => { d.data.unavailable = v; }, { min: 10, max: 1440 }, 'Older data is still shown (last record) but flagged "bukan real-time"; values are not hidden')}
                 {field('cfRf', 'Auto refresh every', 'min', (d) => d.data.refresh, (d, v) => { d.data.refresh = v; }, { min: 1, max: 60 })}
               </div></div></div>
             <div className="card settings-section" id="st-backup" hidden={active !== 'st-backup'}><div className="ch"><div><h3>Backup &amp; restore</h3><p>Jadwal uji restore backup database aplikasi (RPO 24 jam · RTO 1 hari kerja)</p></div></div>
