@@ -35,7 +35,7 @@ export function SalesPage() {
         </div>
       ) : q.isPending ? <SkelDeck n={3} /> : <div className="deck"><EmptyDeck labels={['Sales', 'Production actual', 'Average price']} msg={msg} /></div>}
       {v && <p className="note">Valuasi memakai harga terakhir yang tercatat sampai akhir tanggal produksi (tanggal lokal plant). Harga sebelum histori dimulai tidak ditebak. Kolom harga kosong juga dapat berarti harga berbeda dalam periode.</p>}
-      {v && v.uncoveredQty > 0 && <div className="banner w" role="status">{fmt(v.uncoveredQty)} pcs output tidak memiliki Harga/PCS yang tercatat untuk tanggal produksi. Output itu tidak dihitung ke Sales (bukan dianggap Rp 0). Periksa <Link className="lnk" to="/operations">riwayat harga</Link>.</div>}
+      {v && v.uncoveredQty > 0 && <div className="banner w" role="status">{fmt(v.uncoveredQty)} pcs belum punya Harga/PCS, jadi tidak masuk Sales (bukan Rp 0). <Link className="lnk" to="/operations">Isi harga</Link>.</div>}
       <PeriodCompare path="sales" rows={salesRows} />
       <div className="g2e">
         <div className="card"><div className="ch"><div><h3>Sales per month</h3><p>Rp · bulan di dalam rentang tanggal yang dipilih</p></div></div><div className="cb">
@@ -101,9 +101,9 @@ export function ScrapPage() {
           <Kpi l="Scrap ratio" v={v.ratio.value === null ? '—' : v.ratio.value.toFixed(2)} u={v.ratio.value === null ? undefined : '%'} title={v.ratio.reason ?? undefined} desc="scrap value ÷ sales value" />
         </div>
       ) : q.isPending ? <SkelDeck n={3} /> : <div className="deck"><EmptyDeck labels={['Scrap value', 'Scrap weight', 'Scrap ratio']} msg={msg} /></div>}
-      {v?.priceUnitSuspect && <div className="banner w" role="status"><b>Cek satuan harga material.</b> Ada harga material ≥ Rp 10.000 per gram, yang tidak wajar untuk resin; kemungkinan harga di CSV per kg. Kalau benar, Scrap value dan ratio terlihat 1.000× terlalu besar. Perbaiki di <Link className="lnk" to="/master-data">Master Data</Link>.</div>}
-      {v && v.unvaluedGram > 0 && <div className="banner w" role="status">{fmt(v.unvaluedGram)} gram scrap berasal dari part tanpa material atau material tanpa harga di <Link className="lnk" to="/master-data">Master Data</Link>. Gram itu tercatat di Scrap weight tetapi tidak dihitung ke Scrap value (bukan dianggap Rp 0).</div>}
-      {v && v.recordsWithoutGram > 0 && <div className="banner w" role="status">{fmt(v.recordsWithoutGram)} dari {fmt(v.recordsTotal)} record produksi belum punya NG (gram) di ConMas. Record itu tidak dihitung sebagai scrap 0.</div>}
+      {v?.priceUnitSuspect && <div className="banner w" role="status"><b>Cek satuan harga material.</b> Ada harga ≥ Rp 10.000 per gram; mungkin per kg. Jika benar, Scrap value dan ratio 1.000× terlalu besar. <Link className="lnk" to="/master-data">Perbaiki di Master Data</Link>.</div>}
+      {v && v.unvaluedGram > 0 && <div className="banner w" role="status">{fmt(v.unvaluedGram)} gram scrap belum bisa dinilai: part tanpa material, atau material tanpa harga. Tetap masuk Scrap weight, tidak masuk Scrap value. <Link className="lnk" to="/master-data">Lengkapi di Master Data</Link>.</div>}
+      {v && v.recordsWithoutGram > 0 && <div className="banner w" role="status">{fmt(v.recordsWithoutGram)} dari {fmt(v.recordsTotal)} record belum ada NG (gram) di ConMas; tidak dihitung sebagai scrap 0.</div>}
       <PeriodCompare path="scrap" rows={scrapRows} />
       <div className="card"><div className="ch"><div><h3>Scrap per month</h3><p>Rp per material (5 terbesar) · garis = scrap ratio (scrap ÷ sales)</p></div></div><div className="cb">
         {v && v.byMonth.length ? <Chart aria="Scrap per month" labels={v.byMonth.map((m) => monthLbl(m.key))} h={300} bw={34} stack yFmt={kf} vFmt={kf} tipT={(i) => monthLbl(v.byMonth[i]!.key)}

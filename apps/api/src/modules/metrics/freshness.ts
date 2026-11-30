@@ -44,10 +44,10 @@ export function applyFreshness(records: SourceRecord[], now: Date, th: { stale: 
       if (!stamps.length) return [`${machineNo} (waktu update tidak ada)`];
       const last = Math.max(...stamps);
       const age = Math.round((now.getTime() - last) / 60_000);
-      return [`${machineNo} (update ${hhmm(new Date(last).toISOString())}, ${age >= 120 ? `${Math.floor(age / 60)} jam ${age % 60} mnt` : `${age} mnt`} lalu)`];
+      return [`${machineNo} (terakhir ${hhmm(new Date(last).toISOString())}, ${age >= 120 ? `${Math.floor(age / 60)} jam ${age % 60} mnt` : `${age} mnt`} lalu)`];
     });
     const tooOld = summaries.some((x) => x.notices.some((n) => n.code === 'TOO_OLD'));
-    const notices = issues.length ? [{ code: 'PARTIAL_FRESHNESS', message: `Data ${issues.length} mesin tertunda atau belum dapat diverifikasi: ${detail.join(', ')}.${omitted ? ` ${omitted} catatan hari ini tidak ditampilkan.` : ''}${tooOld ? ` Ada rekaman terakhir yang melewati batas ${th.unavailable} menit; bukan data real-time.` : ''}` }] : [];
+    const notices = issues.length ? [{ code: 'PARTIAL_FRESHNESS', message: `${issues.length} mesin belum update: ${detail.join(', ')}.${omitted ? ` ${omitted} catatan tidak ditampilkan.` : ''}${tooOld ? ' Yang tampil adalah catatan terakhir, bukan real-time.' : ''}` }] : [];
     return { freshness, sourceUpdatedAt: newest, records: records.filter((r) => r.date !== today || kept.has(r)), notices };
   }
   const stamps = todays.map((r) => (r.updatedAt ? Date.parse(r.updatedAt) : NaN));
@@ -60,9 +60,9 @@ export function applyFreshness(records: SourceRecord[], now: Date, th: { stale: 
   const ageMin = (now.getTime() - Math.max(...stamps)) / 60_000;
   if (ageMin <= th.stale) return { freshness: 'current', sourceUpdatedAt: newest, records, notices: [] };
   if (ageMin <= th.unavailable)
-    return { freshness: 'stale', sourceUpdatedAt: newest, records, notices: [{ code: 'STALE', message: `Data hari ini tertunda ${Math.round(ageMin)} menit (batas ${th.stale} menit).` }] };
+    return { freshness: 'stale', sourceUpdatedAt: newest, records, notices: [{ code: 'STALE', message: `Update terakhir ${Math.round(ageMin)} menit lalu.` }] };
   return {
     freshness: 'stale', sourceUpdatedAt: newest, records,
-    notices: [{ code: 'TOO_OLD', message: `Data hari ini berumur ${Math.round(ageMin)} menit (> ${th.unavailable} menit); rekaman terakhir ditampilkan, bukan data real-time.` }],
+    notices: [{ code: 'TOO_OLD', message: `Update terakhir ${Math.round(ageMin)} menit lalu. Yang tampil adalah catatan terakhir, bukan real-time.` }],
   };
 }

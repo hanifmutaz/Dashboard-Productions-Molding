@@ -3,12 +3,12 @@ import type { SourceRecord } from '../conmas/source.js';
 
 export function qualityNotices(records: SourceRecord[], duplicates: number, ambiguousGroups = 0): Notice[] {
   const notices: Notice[] = [];
-  if (duplicates > 0) notices.push({ code: 'DUPLICATE_ROWS', message: `${duplicates} baris revisi/duplikat disisihkan oleh aturan satu record per mesin, tanggal dan shift (cakupan sumber sebelum filter). Periksa bila satu shift memiliki beberapa laporan sah.` });
-  if (ambiguousGroups) notices.push({ code: 'AMBIGUOUS_REVISIONS', message: `${ambiguousGroups} grup revisi memiliki DP/PO berbeda atau timestamp dan revisi sama dengan ID berbeda. Aturan latest tetap berlaku; verifikasi apakah terdapat laporan sah terpisah.` });
+  if (duplicates > 0) notices.push({ code: 'DUPLICATE_ROWS', message: `${duplicates} laporan ganda tidak dipakai; yang dihitung hanya yang terbaru per mesin, tanggal, dan shift. Cek bila satu shift memang punya beberapa laporan sah.` });
+  if (ambiguousGroups) notices.push({ code: 'AMBIGUOUS_REVISIONS', message: `${ambiguousGroups} shift punya revisi yang tidak bisa dipastikan mana yang benar (DP/PO beda, atau waktu dan revisi sama). Dipakai yang terbaru; tanyakan ke operator apakah keduanya sah.` });
   const missing = records.filter(r => r.plan === null || r.actual === null).length;
   const negative = records.filter(r => [r.plan, r.actual, r.gross, r.ngQty, r.ngGram, r.plannedMinutes].some(v => v !== null && v < 0)).length;
-  if (missing) notices.push({ code: 'MISSING_OUTPUT', message: `${missing} record memiliki Plan atau Actual kosong; total mungkin tidak lengkap.` });
-  if (negative) notices.push({ code: 'NEGATIVE_VALUES', message: `${negative} record memiliki angka produksi/waktu negatif; verifikasi sumber sebelum memakai KPI.` });
+  if (missing) notices.push({ code: 'MISSING_OUTPUT', message: `${missing} record belum diisi Plan atau Actual; total bisa kurang dari sebenarnya.` });
+  if (negative) notices.push({ code: 'NEGATIVE_VALUES', message: `${negative} record berisi angka negatif; cek sumbernya sebelum memakai KPI.` });
   return notices;
 }
 

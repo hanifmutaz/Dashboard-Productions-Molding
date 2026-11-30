@@ -84,13 +84,13 @@ describe('ConMas normalisation', () => {
 describe('freshness (FINAL 15/60)', () => {
   const rec = (date: string, updatedAt: string | null) => ({ date, updatedAt }) as SourceRecord;
   const now = new Date('2026-11-09T10:00:00+07:00');
-  it('PARTIAL_FRESHNESS menyebut nomor mesin, jam update terakhir, dan batas dari setting', () => {
+  it('PARTIAL_FRESHNESS menyebut nomor mesin dan jam update terakhir', () => {
     const r = (machineNo: string, updatedAt: string) => ({ date: '2026-11-09', updatedAt, machineNo }) as SourceRecord;
     const out = applyFreshness([r('M01', '2026-11-09T09:55:00+07:00'), r('M02', '2026-11-09T06:40:00+07:00')], now, { stale: 60, unavailable: 120 });
     const msg = out.notices.find((n) => n.code === 'PARTIAL_FRESHNESS')!.message;
-    expect(msg).toContain('M02 (update 06:40, 3 jam 20 mnt lalu)');
+    expect(msg).toContain('M02 (terakhir 06:40, 3 jam 20 mnt lalu)');
     expect(msg).not.toContain('M01');
-    expect(msg).toContain('batas 120 menit');
+    expect(msg).toContain('bukan real-time');
   });
   it('production date: before 06:00 belongs to previous day', () => {
     expect(currentProductionDate(new Date('2026-11-09T05:59:00+07:00'))).toBe('2026-11-08');
@@ -113,7 +113,7 @@ describe('freshness (FINAL 15/60)', () => {
     const mixed = applyFreshness([recent, delayed], now, th);
     expect(mixed.freshness).toBe('stale');
     expect(mixed.records).toEqual([recent, delayed]);
-    expect(mixed.notices[0]?.message).toContain('bukan data real-time');
+    expect(mixed.notices[0]?.message).toContain('bukan real-time');
   });
 });
 
