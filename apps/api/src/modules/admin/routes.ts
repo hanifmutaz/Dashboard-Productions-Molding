@@ -27,6 +27,15 @@ export function adminRoutes(repos: Repos, audit: Audit): Router {
     return role;
   }
 
+  /** The actor may only change (edit, deactivate, reset password of) users whose role is within the actor's own permissions.
+   *  Without this an Admin could reset the password of a higher custom role and sign in as that user. */
+  async function assertManageable(actorPerms: readonly string[], actorKey: string | null, target: { id: string; roleId: string; roleSystemKey: string | null }) {
+    if (actorKey === 'superAdmin') return;
+    if (target.roleSystemKey === 'superAdmin') throw forbidden();
+    const role = await repos.roles.byId(target.roleId);
+    if (!role || !isSubset(role.permissions, actorPerms)) throw new HttpError(403, 'PRIVILEGE_ESCALATION', 'Tidak boleh mengelola user dengan hak akses melebihi milik Anda.');
+  }
+
   r.get('/admin/users', usersOnly, async (_req, res) => {
     res.json((await repos.users.list()).map(toUser));
   });
@@ -51,7 +60,7 @@ export function adminRoutes(repos: Repos, audit: Audit): Router {
     const result = await repos.transaction(async () => {
       const before = await repos.users.byId(id);
       if (!before || before.status !== 'approved') throw notFound('User');
-      if (before.roleSystemKey === 'superAdmin' && me.systemKey !== 'superAdmin') throw forbidden();
+      if (id !== me.id) await assertManageable(me.permissions, me.systemKey, before);
       if (id === me.id && (!b.active || b.roleId !== before.roleId)) throw badRequest('Anda tidak dapat menonaktifkan atau mengganti role akun sendiri.');
       if (id === me.id && b.email === null) throw badRequest('Email akun sendiri tidak boleh dikosongkan (Anda tidak akan bisa login).');
       await assertAssignable(me.permissions, me.systemKey, b.roleId);
@@ -70,7 +79,7 @@ export function adminRoutes(repos: Repos, audit: Audit): Router {
     const b = parse(PasswordResetSchema, req.body);
     const u = await repos.users.byId(id);
     if (!u) throw notFound('User');
-    if (u.roleSystemKey === 'superAdmin' && me.systemKey !== 'superAdmin') throw forbidden();
+    await assertManageable(me.permissions, me.systemKey, u);
     const passwordHash = await hashPassword(b.password);
     await repos.transaction(async () => {
       await repos.users.setPassword(id, passwordHash);

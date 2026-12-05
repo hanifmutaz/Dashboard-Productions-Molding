@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import { createApp } from '../src/http/app.js';
+import { PERMISSIONS } from '@mpd/contracts';
 import { downConmas, memoryRepos } from './memory.js';
 
 const ORIGIN = 'http://localhost:5173';
@@ -152,5 +154,68 @@ describe('release readiness', () => {
     expect(readiness.body).toMatchObject({ status: 'not-ready', schema: 'not-ready' });
     const settings = await request(pending).get('/api/settings').expect(503);
     expect(settings.body).toMatchObject({ error: { code: 'SCHEMA_NOT_READY' } });
+  });
+});
+
+describe('role boundaries do not leak', () => {
+  type Sess = Awaited<ReturnType<typeof login>>;
+  const post = (a: Sess, url: string, body: object) => a.agent.post(url).set('Origin', ORIGIN).set('X-CSRF-Token', a.csrf).send(body);
+  const put = (a: Sess, url: string, body: object) => a.agent.put(url).set('Origin', ORIGIN).set('X-CSRF-Token', a.csrf).send(body);
+
+  async function userWithRoleAboveAdmin() {
+    const root = await login('root');
+    const role = await post(root, '/api/admin/roles', { name: 'Auditor', description: null, permissions: [PERMISSIONS.viewProduction, PERMISSIONS.viewAudit], version: null });
+    expect(role.status).toBeLessThan(300);
+    const user = await post(root, '/api/admin/users', { username: 'aud', email: 'aud@example.com', displayName: 'Aud', department: null, roleId: (role.body as { id: string }).id, password: 'long-enough-password' }).expect(201);
+    return { root, id: (user.body as { id: string }).id, roleId: (role.body as { id: string }).id };
+  }
+
+  it('an Admin cannot reset the password of a user whose role exceeds the Admin (account takeover)', async () => {
+    const { root, id } = await userWithRoleAboveAdmin();
+    const a = await login('admin1');
+    const r = await post(a, `/api/admin/users/${id}/password`, { password: 'another-long-password' }).expect(403);
+    expect((r.body as { error: { code: string } }).error.code).toBe('PRIVILEGE_ESCALATION');
+    await post(root, `/api/admin/users/${id}/password`, { password: 'another-long-password' }).expect(204); // super admin still can
+  });
+  it('an Admin cannot edit, deactivate or re-role a user above the Admin, but can manage a User-level account', async () => {
+    const { id, roleId } = await userWithRoleAboveAdmin();
+    const a = await login('admin1');
+    const userRole = ctx.roles.find((r) => r.systemKey === 'user')!;
+    // keep role / deactivate, and demote to a lower role + deactivate: all must be refused
+    await put(a, `/api/admin/users/${id}`, { email: 'aud@example.com', displayName: 'Aud', department: null, roleId, active: false, version: 0 }).expect(403);
+    await put(a, `/api/admin/users/${id}`, { email: 'aud@example.com', displayName: 'Aud', department: null, roleId: userRole.id, active: false, version: 0 }).expect(403);
+    expect(ctx.users.find((u) => u.id === id)!.active).toBe(true);
+    const viewer = ctx.users.find((u) => u.username === 'viewer')!;
+    await post(a, `/api/admin/users/${viewer.id}/password`, { password: 'another-long-password' }).expect(204);
+  });
+  it('role save rejects a permission without its prerequisite (e.g. Export Sales without Lihat Sales)', async () => {
+    const root = await login('root');
+    await post(root, '/api/admin/roles', { name: 'Bad', description: null, permissions: [PERMISSIONS.exportSales], version: null }).expect(400);
+    await post(root, '/api/admin/roles', { name: 'Sales viewer', description: null, permissions: [PERMISSIONS.viewSales], version: null }).expect(201);
+  });
+  it('a role row edited directly in the database is cut down at request time (edit without view grants nothing)', async () => {
+    const tampered = { id: randomUUID(), name: 'Tampered', description: null, isSystem: false, systemKey: null, permissions: [PERMISSIONS.editMasterData, PERMISSIONS.exportSales, PERMISSIONS.viewProduction], userCount: 0, version: 0 };
+    ctx.roles.push(tampered);
+    await ctx.repos.users.create({ username: 'tamper', email: 'tamper@example.com', displayName: 'T', department: null, roleId: tampered.id, passwordHash: 'x' });
+    const t = await login('tamper');
+    const me = await t.agent.get('/api/auth/me').expect(200);
+    expect((me.body as { user: { permissions: string[] } }).user.permissions).toEqual([PERMISSIONS.viewProduction]);
+    await put(t, '/api/master-data/part-prices', { prices: [] }).expect(403);
+  });
+  it('Scrap-only and Sales-only roles do not reach each other\'s endpoints', async () => {
+    const root = await login('root');
+    const mk = async (name: string, permissions: string[], username: string) => {
+      const role = await post(root, '/api/admin/roles', { name, description: null, permissions, version: null });
+      await post(root, '/api/admin/users', { username, email: `${username}@example.com`, displayName: username, department: null, roleId: (role.body as { id: string }).id, password: 'long-enough-password' }).expect(201);
+    };
+    await mk('Scrap only', [PERMISSIONS.viewScrap], 'scrapper');
+    await mk('Sales only', [PERMISSIONS.viewSales], 'seller');
+    const sc = await login('scrapper'), se = await login('seller');
+    await sc.agent.get('/api/v1/monitoring/sales?from=2026-11-01&to=2026-11-03').expect(403);
+    await sc.agent.get('/api/v1/monitoring/scrap?from=2026-11-01&to=2026-11-03').expect(200);
+    await se.agent.get('/api/v1/monitoring/scrap?from=2026-11-01&to=2026-11-03').expect(403);
+    await se.agent.get('/api/v1/monitoring/sales?from=2026-11-01&to=2026-11-03').expect(200);
+    await se.agent.get('/api/master-data').expect(403);
+    await se.agent.get('/api/v1/monitoring/production?from=2026-11-01&to=2026-11-03').expect(403);
   });
 });

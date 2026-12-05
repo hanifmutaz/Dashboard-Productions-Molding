@@ -195,6 +195,7 @@ export function QualityHistory() {
     <section className="card">
       <div className="ch"><div><h3>Data quality history &amp; review</h3><p>Manual snapshots of ConMas data quality per period · reviewing never changes ConMas data</p></div></div>
       <div className="cb">
+        {edit && (
         <form className="ops-edit" onSubmit={(e) => { e.preventDefault(); void capture(); }}>
           <div className="ops-h"><span>Capture a snapshot</span><span className="fa">Snapshots cover whole days (all shifts)</span></div>
           <div className="ops-form">
@@ -205,6 +206,7 @@ export function QualityHistory() {
             </div>
           </div>
         </form>
+        )}
         {review && (
           <form className="ops-edit" onSubmit={(e) => { e.preventDefault(); void saveReview(); }}>
             <div className="ops-h"><span>Review snapshot · {fmtDate(review.row.date_from)} – {fmtDate(review.row.date_to)}</span><span className="fa">Captured {fmtDateTime(review.row.captured_at)}</span></div>

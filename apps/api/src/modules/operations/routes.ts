@@ -58,6 +58,8 @@ export function operationsRoutes(pool: pg.Pool, source: ConmasSource, audit: Aud
   });
   r.post('/operations/report',view,exp,async(req,res)=>{
     const b=parse(z.object({range:RangeQuerySchema,columns,machine:z.string().max(20),product:z.string().max(100),download:z.boolean()}),req.body);
+    // NG (gram) is Scrap data: exporting it needs "Lihat Scrap", not just the production export.
+    if(b.columns.includes('ngGram')&&!userOf(req).permissions.includes(PERMISSIONS.viewScrap)) throw new HttpError(403,'FORBIDDEN','Kolom NG (gram) membutuhkan izin Lihat Scrap.');
     const data=await source.records(b.range.from,b.range.to,b.machine||undefined);
     const rows=data.records.filter(x=>(!b.range.shift||x.shift===b.range.shift)&&(!b.product||`${x.dpNo??''} ${x.productName??''}`.toLowerCase().includes(b.product.toLowerCase())));
     if(rows.length>50000) throw new HttpError(400,'REPORT_LIMIT','Persempit periode atau filter mesin (maksimum 50.000 baris).');

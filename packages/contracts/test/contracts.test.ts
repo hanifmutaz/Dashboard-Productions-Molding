@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, PERMISSIONS, RangeQuerySchema, SettingsBodySchema, isSubset, metric } from '../src/index.js';
+import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, PERMISSIONS, PERMISSION_REQUIRES, RangeQuerySchema, RoleUpsertSchema, SettingsBodySchema, effectivePermissions, isSubset, metric, withPrerequisites, withoutDependants } from '../src/index.js';
 
 describe('contracts', () => {
   it('metric never turns null into 0', () => {
@@ -49,5 +49,34 @@ describe('stop category editing', () => {
     expect(StopCategoryInputSchema.safeParse({ ...ok, id: 'x' }).success).toBe(false);
     expect(StopCategoryInputSchema.safeParse({ ...ok, id: 'x', version: 2 }).success).toBe(true);
     expect(StopCategoryInputSchema.safeParse({ ...ok, group: 'unmapped' }).success).toBe(false);
+  });
+});
+
+describe('permission prerequisites', () => {
+  const role = (permissions: string[]) => ({ name: 'Finance', description: null, permissions, version: null });
+  it('every prerequisite is a real permission and no permission requires itself', () => {
+    for (const [p, reqs] of Object.entries(PERMISSION_REQUIRES)) {
+      expect(ALL_PERMISSIONS).toContain(p);
+      for (const r of reqs ?? []) { expect(ALL_PERMISSIONS).toContain(r); expect(r).not.toBe(p); }
+    }
+  });
+  it('the built-in roles already satisfy every prerequisite (nothing is silently dropped)', () => {
+    for (const perms of Object.values(DEFAULT_ROLE_PERMISSIONS)) expect(effectivePermissions(perms).sort()).toEqual([...perms].sort());
+  });
+  it('role save rejects a permission without its prerequisite, accepts the full set', () => {
+    expect(RoleUpsertSchema.safeParse(role([PERMISSIONS.exportSales])).success).toBe(false);
+    expect(RoleUpsertSchema.safeParse(role([PERMISSIONS.editMasterData])).success).toBe(false);
+    expect(RoleUpsertSchema.safeParse(role([PERMISSIONS.manageRoles])).success).toBe(false);
+    expect(RoleUpsertSchema.safeParse(role([PERMISSIONS.viewSales, PERMISSIONS.exportSales])).success).toBe(true);
+    expect(RoleUpsertSchema.safeParse(role([PERMISSIONS.viewSales])).success).toBe(true); // "sales: view only" stays valid
+  });
+  it('effectivePermissions drops dependants of a missing prerequisite, transitively, and unknown values', () => {
+    expect(effectivePermissions([PERMISSIONS.exportSales])).toEqual([]);
+    expect(effectivePermissions([PERMISSIONS.manageRoles])).toEqual([]);
+    expect(effectivePermissions([PERMISSIONS.viewSales, PERMISSIONS.exportSales, 'nope.unknown'])).toEqual([PERMISSIONS.viewSales, PERMISSIONS.exportSales]);
+  });
+  it('editor helpers: selecting adds prerequisites, deselecting removes dependants', () => {
+    expect(withPrerequisites([PERMISSIONS.exportSales]).sort()).toEqual([PERMISSIONS.exportSales, PERMISSIONS.viewSales].sort());
+    expect(withoutDependants([PERMISSIONS.viewSales, PERMISSIONS.exportSales], PERMISSIONS.viewSales)).toEqual([]);
   });
 });

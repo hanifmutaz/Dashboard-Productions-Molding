@@ -115,6 +115,7 @@ export function ExportPage() {
   const { can } = useSession();
   const toast = useToast();
   const [period, setPeriod] = useOpsRange(); const { from, to, shift } = period; const [machine, setMachine] = useState(''); const [product, setProduct] = useState('');
+  const fields = FIELDS.filter((k) => k !== 'ngGram' || can(PERMISSIONS.viewScrap)); // NG (gram) is Scrap data
   const [cols, setCols] = useState(STANDARD); const [name, setName] = useState('');
   const [report, setReport] = useState<Report | null>(null); const [quality, setQuality] = useState<Quality | null>(null);
   const [error, setError] = useState<unknown>(null); const [busy, setBusy] = useState(false);
@@ -158,12 +159,12 @@ export function ExportPage() {
               <Field label="Product / DP No">{(id) => <input id={id} placeholder="All products" value={product} onChange={(e) => { setProduct(e.target.value); reset(); }} />}</Field>
             </div>
           </div>
-          <ColumnPicker all={FIELDS} value={cols} label={(k) => FIELD_LABEL[k] ?? k} disabled={busy} onChange={(c) => { setCols(c); reset(); }} />
+          <ColumnPicker all={fields} value={cols} label={(k) => FIELD_LABEL[k] ?? k} disabled={busy} onChange={(c) => { setCols(c); reset(); }} />
           <div className="ops-sec">
             <div className="ops-h">Templates</div>
             <div className="ops-form">
               <Field label="Load template">{(id) => (
-                <select id={id} aria-label="Saved templates" value="" disabled={!saved.data?.templates.length} onChange={(e) => { const t = saved.data?.templates.find((x) => x.name === e.target.value); if (t) { setCols(t.columns); setName(t.name); reset(); } }}>
+                <select id={id} aria-label="Saved templates" value="" disabled={!saved.data?.templates.length} onChange={(e) => { const t = saved.data?.templates.find((x) => x.name === e.target.value); if (t) { setCols(t.columns.filter((k) => fields.includes(k))); setName(t.name); reset(); } }}>
                   <option value="">{saved.data?.templates.length ? 'Choose a saved template…' : 'No saved templates yet'}</option>
                   {saved.data?.templates.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
                 </select>)}

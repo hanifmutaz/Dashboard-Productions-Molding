@@ -28,3 +28,13 @@
 | 027 | Styling: CSS custom properties, tanpa Tailwind | ACCEPTED — catatan: CSS komponen di-derive otomatis dari mockup (keputusan owner tertunda) |
 | 028 | Machine Detail di Shadow DOM | PROPOSED |
 | 029 | TypeScript dipin 5.9.3 (peer typescript-eslint `<6.1.0`) | PROPOSED |
+
+## Catatan ADR-018 — batas role (diperketat)
+
+Aturan yang ditegakkan server (bukan hanya UI):
+
+1. **Prasyarat permission** (`PERMISSION_REQUIRES` di `packages/contracts/src/permissions.ts`): Export X butuh Lihat X; Edit Master Data / Edit Stop categories butuh Lihat Master Data; Edit Settings butuh Lihat Settings; Kelola role butuh Kelola user; Kelola kiosk butuh Lihat Machine Detail. Role yang melanggar ditolak saat disimpan (400), dan saat request `effectivePermissions` membuang permission yang prasyaratnya tidak ada (baris role yang diubah langsung di DB tidak memberi akses lebih).
+2. **Scrap tanpa Lihat Sales** tidak membawa angka turunan Sales: Sales (Rp), Harga/PCS, dan Scrap ratio dihapus dari payload (`redactSalesFromScrap`), karena scrap value ÷ ratio mengembalikan nilai sales.
+3. **Mengelola user**: edit, nonaktifkan, dan reset password hanya untuk user yang permission role-nya subset dari permission pelaku (Super admin dikecualikan). Mencegah Admin mengambil alih akun role yang lebih tinggi.
+4. **Kolom NG (gram)** di Export Data butuh Lihat Scrap. **Capture quality snapshot** butuh Edit Master Data.
+5. **Export Utilization / Stop Time / Sales** adalah kontrol UI: CSV dibuat di browser dari data yang sudah boleh dilihat. Pembatas data yang sebenarnya adalah permission Lihat. Hanya export berbasis server (Export Data dan stop-report) yang ditegakkan di API lewat `exportProduction`.

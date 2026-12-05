@@ -62,3 +62,46 @@ export const DEFAULT_ROLE_PERMISSIONS = {
 
 /** Admin MUST NOT grant beyond own permissions. */
 export const isSubset = (wanted: readonly string[], held: readonly string[]): boolean => wanted.every((p) => held.includes(p));
+
+/** Prerequisites (ADR-018): a permission is only usable together with the permissions it builds on.
+ *  Enforced three ways: role save rejects a violating set, the UI selects/deselects dependants,
+ *  and at request time `effectivePermissions` drops anything whose prerequisites are missing
+ *  (so a row edited directly in the database cannot grant more than the matrix allows). */
+export const PERMISSION_REQUIRES: Partial<Record<Permission, readonly Permission[]>> = {
+  [PERMISSIONS.exportProduction]: [PERMISSIONS.viewProduction],
+  [PERMISSIONS.exportUtilization]: [PERMISSIONS.viewUtilization],
+  [PERMISSIONS.exportStopTime]: [PERMISSIONS.viewStopTime],
+  [PERMISSIONS.exportSales]: [PERMISSIONS.viewSales],
+  [PERMISSIONS.editMasterData]: [PERMISSIONS.viewMasterData],
+  [PERMISSIONS.editStopCategories]: [PERMISSIONS.viewMasterData],
+  [PERMISSIONS.editSettings]: [PERMISSIONS.viewSettings],
+  [PERMISSIONS.manageRoles]: [PERMISSIONS.manageUsers],
+  // The kiosk pairing form lists machines through /v1/machines.
+  [PERMISSIONS.manageKiosks]: [PERMISSIONS.viewMachineDetail],
+};
+
+/** Direct prerequisites of one permission that are not in `held`. */
+export const missingPrerequisites = (permission: string, held: readonly string[]): Permission[] =>
+  (PERMISSION_REQUIRES[permission as Permission] ?? []).filter((r) => !held.includes(r));
+
+/** Permissions that actually apply: those whose prerequisites are all (transitively) held. Unknown values are dropped. */
+export function effectivePermissions(held: readonly string[]): Permission[] {
+  let current = held.filter((p): p is Permission => (ALL_PERMISSIONS as readonly string[]).includes(p));
+  for (;;) {
+    const next = current.filter((p) => missingPrerequisites(p, current).length === 0);
+    if (next.length === current.length) return next;
+    current = next;
+  }
+}
+
+/** Closure used by the role editor: selecting a permission also selects what it requires. */
+export function withPrerequisites(selected: readonly string[]): Permission[] {
+  const out = new Set<Permission>();
+  const add = (p: Permission) => { if (out.has(p)) return; out.add(p); (PERMISSION_REQUIRES[p] ?? []).forEach(add); };
+  selected.forEach((p) => { if ((ALL_PERMISSIONS as readonly string[]).includes(p)) add(p as Permission); });
+  return [...out];
+}
+
+/** Closure used by the role editor: removing a permission also removes everything that depended on it. */
+export const withoutDependants = (selected: readonly string[], removed: string): Permission[] =>
+  effectivePermissions(selected.filter((p) => p !== removed));

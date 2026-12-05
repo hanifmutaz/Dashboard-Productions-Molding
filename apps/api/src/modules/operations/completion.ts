@@ -73,7 +73,7 @@ export function completionRoutes(pool:pg.Pool,source:ConmasSource,audit:Audit,re
  r.get('/operations/quality-history',view,async(_req,res)=>{
   const rows=await pool.query('SELECT id::text,captured_at,date_from::text,date_to::text,shift,metrics,status,note,reviewed_at FROM md_quality_review ORDER BY captured_at DESC,id DESC LIMIT 100');res.json(rows.rows);
  });
- r.post('/operations/quality-history',view,async(req,res)=>{
+ r.post('/operations/quality-history',view,edit,async(req,res)=>{
   const q=parse(RangeQuerySchema,req.body), data=await source.records(q.from,q.to);
   const rows=data.records.filter(x=>!q.shift||x.shift===q.shift);
   const metrics={records:rows.length,invalid:data.invalidRows,duplicates:data.duplicatesDropped,ambiguous:data.ambiguousGroups??0,approvedGroups:data.approvedGroups??0,policyChanged:(data.reviewGroups??[]).filter(g=>g.state==='changed').length,missingOutput:rows.filter(x=>x.plan===null||x.actual===null).length,missingTimestamp:rows.filter(x=>!x.updatedAt).length,negativeOutput:rows.filter(x=>[x.plan,x.actual,x.gross,x.ngQty,x.ngGram,x.plannedMinutes].some(v=>v!==null&&v<0)).length,futureTimestamp:rows.filter(x=>!!x.updatedAt&&Date.parse(x.updatedAt)>Date.now()+300000).length};

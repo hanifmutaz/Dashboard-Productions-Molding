@@ -17,7 +17,7 @@ import { readSettings } from '../settings/routes.js';
 import { categoryResolver } from './categories.js';
 import { applyFreshness, currentProductionDate } from './freshness.js';
 import { findPersonnelPhoto, isPhotoNik } from './personnelPhotos.js';
-import { buildDailyRates, buildMachineDetail, buildMachineList, buildProduction, buildSales, buildScrap, buildStopTime, buildUtilization, partKey, daysBetween, filterMachines, latestMachineRecord, type Range, type ScrapMaterial, type ScrapPart } from './views.js';
+import { buildDailyRates, buildMachineDetail, buildMachineList, buildProduction, buildSales, buildScrap, buildStopTime, buildUtilization, partKey, daysBetween, filterMachines, latestMachineRecord, redactSalesFromScrap, type Range, type ScrapMaterial, type ScrapPart } from './views.js';
 
 export interface MetricsCache { settings: SettingsBody | null; categories: StopCategory[] | null }
 
@@ -133,13 +133,14 @@ export function metricsRoutes(repos: Repos, conmas: ConmasSource, cache: Metrics
   /** Scrap: NG (gram) ConMas x harga material per gram (Master Data: part -> material). Rumus nilai APPROVED owner 2026-11-30. */
   r.get('/v1/monitoring/scrap', requirePermission(PERMISSIONS.viewScrap), async (req, res) => {
     const range = rangeOf(req);
+    const canSeeSales = req.principal?.kind === 'user' && req.principal.permissions.includes(PERMISSIONS.viewSales);
     const [partRows, matRows] = await Promise.all([repos.master.parts(), repos.master.materials()]);
     const parts = new Map<string, ScrapPart>(), materials = new Map<string, ScrapMaterial>();
     for (const p of partRows) { const k = partKey(p.dpNo); if (k) parts.set(k, { materialCode: p.materialCode, pricePerPcs: p.pricePerPcs }); }
     for (const m of matRows) materials.set(m.code, { name: m.name, pricePerGram: m.pricePerGram });
     res.json(await envelope(range, async () => {
       const [cur, history, mapping] = await Promise.all([read(range.from, range.to), operationsPool ? loadPriceLookup(operationsPool, range.from, range.to, tzOffsetMinutes) : undefined, operationsPool ? loadMaterialLookup(operationsPool,range.from,range.to) : undefined]);
-      return { records: shiftsOf(cur.records, range.shift), invalid: cur.invalidRows, duplicates: cur.duplicatesDropped, ambiguousGroups: cur.ambiguousGroups,snapshotAt:cur.snapshotAt,approvedGroups:cur.approvedGroups, build: (rs) => buildScrap(rs, parts, materials, range, history,mapping) };
+      return { records: shiftsOf(cur.records, range.shift), invalid: cur.invalidRows, duplicates: cur.duplicatesDropped, ambiguousGroups: cur.ambiguousGroups,snapshotAt:cur.snapshotAt,approvedGroups:cur.approvedGroups, build: (rs) => { const view = buildScrap(rs, parts, materials, range, history,mapping); return canSeeSales ? view : redactSalesFromScrap(view); } };
     }));
   });
 

@@ -1,9 +1,11 @@
-import type { SalesPartRow, SalesView, ScrapMaterialRow, ScrapPartRow, ScrapView } from '@mpd/contracts';
+import { PERMISSIONS, type SalesPartRow, type SalesView, type ScrapMaterialRow, type ScrapPartRow, type ScrapView } from '@mpd/contracts';
 import { Link } from 'react-router';
 import { fmt, fmtPrice, kf, lbl, lblY, MN, rp, tokenColor } from '../lib/format';
 import { Chart } from '../components/charts';
 import { EmptyDeck, Kpi, SkelDeck } from '../components/kpi';
-import { DataTable, type Col } from '../components/table';
+import { DataTable, downloadCsv, type Col } from '../components/table';
+import { Menu, MenuItem, useToast } from '../components/ui';
+import { useSession } from '../lib/session';
 import { useMonitoring } from '../lib/monitoring';
 import { PeriodCompare } from '../components/PeriodCompare';
 import { salesRows, scrapRows } from '../lib/compareRows';
@@ -17,6 +19,16 @@ export function SalesPage() {
   const q = useMonitoring<SalesView>('sales');
   const env = q.data, v = env?.data ?? null;
   const msg = emptyMsg(env);
+  const { can } = useSession();
+  const toast = useToast();
+  const exportCsv = () => {
+    if (!v || q.isError) return;
+    downloadCsv(`molding_sales_${v.range.from}_${v.range.to}.csv`, [
+      ['DP Part', 'Part', 'Actual (pcs)', 'Harga/PCS', 'Sales (Rp)'],
+      ...v.byPart.map((p) => [p.dpNo ?? '', p.productName ?? '', p.goodQty, p.pricePerPcs ?? '', p.sales.value ?? '']),
+    ]);
+    toast('Exported sales');
+  };
   const partCols: Col<SalesPartRow>[] = [
     { k: 'dpNo', h: 'DP Part', cl: 'mu', sv: (p) => p.dpNo, f: (p) => p.dpNo ?? '—' },
     { k: 'productName', h: 'Part', cl: 'mu', sv: (p) => p.productName, f: (p) => p.productName ?? '—' },
@@ -47,7 +59,7 @@ export function SalesPage() {
             bars={[{ name: 'Sales (Rp)', col: 'var(--act)', vals: v.byDay.map((d) => d.hasValuation === false ? null : d.sales) }]} tipX={(i) => [{ label: 'Actual', value: fmt(v.byDay[i]!.goodQty) + ' pcs' }]} /> : <div className="chw" style={{ height: 'var(--s-size-240)' }}><div className="empty" role="status">{msg || 'Tidak ada data'}</div></div>}
         </div></div>
       </div>
-      <div className="card"><div className="ch"><div><h3>Breakdown per part</h3><p>Per DP Part, dalam Rupiah</p></div></div><div className="cb">
+      <div className="card"><div className="ch"><div><h3>Breakdown per part</h3><p>Per DP Part, dalam Rupiah</p></div>{can(PERMISSIONS.exportSales) && <Menu label="Export ▾" disabled={!v || q.isError}><MenuItem onSelect={exportCsv}>Excel / CSV (filtered)</MenuItem></Menu>}</div><div className="cb">
         <DataTable wrapClass="tw st1" cols={partCols} rows={v?.byPart ?? []} rowKey={(p) => p.dpNo ?? '—'} sort={{ k: 'sales', asc: false }} empty={msg || 'Tidak ada data untuk filter ini'} />
       </div></div>
       <div className="note"><b>Sales</b> = Production Actual × Harga/PCS dari DP Part (Rupiah, dikelola di <Link className="lnk" to="/master-data">Master Data</Link>). Actual sudah berupa output good, jadi NG tidak dikurangkan lagi. Rumus disetujui owner 2026-11-18. Angka ditampilkan tanpa pembulatan sampai aturan pembulatan Rupiah ditetapkan (Q-003).</div>

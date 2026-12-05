@@ -3,7 +3,7 @@ import { aggregateRate, bekidoritsu, ipr, kikai, quality, salesValue, scrapKg, s
 import { applyFreshness, currentProductionDate } from '../src/modules/metrics/freshness.js';
 import { normalizeRow, parseHourLabel, parseRate, selectLatest, toIsoWithOffset, type SourceRecord } from '../src/modules/conmas/source.js';
 import { HEADER_COLUMNS, HOUR_BLOCKS } from '../src/modules/conmas/fieldMap.generated.js';
-import { buildMachineDetail, buildMachineList, buildSales, buildScrap, buildUtilization, buildProduction, buildStopTime, eventsOf, hourlyOutput, mergeContinuous } from '../src/modules/metrics/views.js';
+import { buildMachineDetail, buildMachineList, buildSales, buildScrap, buildUtilization, buildProduction, buildStopTime, eventsOf, hourlyOutput, mergeContinuous, redactSalesFromScrap } from '../src/modules/metrics/views.js';
 import { categoryResolver } from '../src/modules/metrics/categories.js';
 import { DEFAULT_SETTINGS, SettingsBodySchema, type StopCategory } from '@mpd/contracts';
 
@@ -384,5 +384,32 @@ describe('stop event = continuous run of hours (owner 2026-11-27)', () => {
     const merged = mergeContinuous(evs);
     expect(merged.reduce((a, e) => a + e.minutes, 0)).toBe(evs.reduce((a, e) => a + e.minutes, 0));
     expect(merged).toHaveLength(2);
+  });
+});
+
+describe('Scrap without "Lihat Sales" (no Sales-derived number may leave)', () => {
+  const rg = { from: '2026-11-03', to: '2026-11-04', shift: null, days: 2 };
+  const parts = new Map([['DP1', { materialCode: 'M1', pricePerPcs: 10 }]]);
+  const mats = new Map([['M1', { name: 'PPS', pricePerGram: 0.2 }]]);
+  const rows = [rec({ dpNo: 'DP1', actual: 1000, ngGram: 500, date: '2026-11-03' }), rec({ dpNo: 'DP1', actual: 1000, ngGram: 300, date: '2026-11-04', machineNo: '2' })];
+  const full = buildScrap(rows, parts, mats, rg);
+  const red = redactSalesFromScrap(full);
+  it('the unredacted view does contain Sales-derived data (guards the test itself)', () => {
+    expect(full.byPart[0]!.sales.value).toBe(20000);
+    expect(full.byPart[0]!.pricePerPcs).toBe(10);
+    expect(full.ratio.value).not.toBeNull();
+  });
+  it('removes Rp sales, Harga/PCS and every ratio, at total, month, day and part level', () => {
+    expect(red.ratio.value).toBeNull();
+    expect(red.byMonth.every((m) => m.ratio.value === null)).toBe(true);
+    expect(red.byDay.every((d) => d.ratio.value === null)).toBe(true);
+    for (const p of red.byPart) { expect(p.sales.value).toBeNull(); expect(p.pricePerPcs).toBeNull(); expect(p.ratio.value).toBeNull(); }
+    expect(JSON.stringify(red)).not.toContain('20000'); // sales value cannot be found anywhere in the payload
+  });
+  it('keeps Scrap own figures intact', () => {
+    expect(red.scrapKg).toEqual(full.scrapKg);
+    expect(red.scrapValue).toEqual(full.scrapValue);
+    expect(red.byMaterial).toEqual(full.byMaterial);
+    expect(red.byPart[0]!.scrapValue).toEqual(full.byPart[0]!.scrapValue);
   });
 });

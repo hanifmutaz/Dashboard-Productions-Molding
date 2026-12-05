@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PERMISSIONS, PERMISSION_LABELS, type AuditEntry, type KioskDevice, type PairingCode, type Permission, type Registration, type Role, type User } from '@mpd/contracts';
+import { PERMISSIONS, PERMISSION_LABELS, PERMISSION_REQUIRES, withPrerequisites, withoutDependants, type AuditEntry, type KioskDevice, type PairingCode, type Permission, type Registration, type Role, type User } from '@mpd/contracts';
 import { ApiFailure, api, qs } from '../lib/api';
 import { useSession } from '../lib/session';
 import { DataTable } from '../components/table';
@@ -199,7 +199,8 @@ export function UsersPage() {
             <div className="fld" style={{ marginTop: 'var(--s-size-12)' }}><span className="lb">Permissions</span>
               <div className="chks">{(Object.keys(PERMISSION_LABELS) as Permission[]).map((p) => (
                 <label key={p}><input type="checkbox" disabled={roleEdit.isSystem || !myPerms.includes(p)} checked={roleEdit.permissions?.includes(p) ?? false}
-                  onChange={(e) => setRoleEdit({ ...roleEdit, permissions: e.target.checked ? [...(roleEdit.permissions ?? []), p] : (roleEdit.permissions ?? []).filter((x) => x !== p) })} /> {PERMISSION_LABELS[p]}</label>
+                  onChange={(e) => setRoleEdit({ ...roleEdit, permissions: e.target.checked ? withPrerequisites([...(roleEdit.permissions ?? []), p]) : withoutDependants(roleEdit.permissions ?? [], p) })} /> {PERMISSION_LABELS[p]}
+                  {PERMISSION_REQUIRES[p] && <span className="hint"> · butuh {PERMISSION_REQUIRES[p].map((r) => PERMISSION_LABELS[r]).join(', ')}</span>}</label>
               ))}</div></div>
             {err && <div className="banner e" style={{ marginTop: 'var(--s-size-12)' }}>{err}</div>}
             {!roleEdit.isSystem && (

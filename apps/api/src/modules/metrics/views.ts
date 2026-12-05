@@ -436,3 +436,17 @@ export function buildScrap(records: SourceRecord[], parts: ReadonlyMap<string, S
     byMaterial, byPart,
   };
 }
+
+export const SALES_HIDDEN_REASON = 'Membutuhkan izin Lihat Sales';
+/** Scrap carries Sales-derived numbers (Rp, Harga/PCS and scrap ÷ sales). Without "Lihat Sales" every one of them is removed:
+ *  the ratio is dropped too, because scrap value ÷ ratio gives the sales value back. Scrap's own figures (gram, kg, Rp, per material) are kept. */
+export function redactSalesFromScrap(v: ScrapView): ScrapView {
+  const hidden = () => metric(null, SALES_HIDDEN_REASON);
+  return {
+    ...v,
+    ratio: hidden(),
+    byMonth: v.byMonth.map((r) => ({ ...r, ratio: hidden() })),
+    byDay: v.byDay.map((r) => ({ ...r, ratio: hidden() })),
+    byPart: v.byPart.map((r) => ({ ...r, pricePerPcs: null, sales: hidden(), ratio: hidden() })),
+  };
+}

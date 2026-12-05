@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { ZodError, type ZodType } from 'zod';
-import type { Permission } from '@mpd/contracts';
+import { effectivePermissions, type Permission } from '@mpd/contracts';
 import type { Logger } from '../logger.js';
 import type { Repos } from '../db/repos.js';
 import { HttpError, badRequest, forbidden, unauthorized } from './errors.js';
@@ -69,7 +69,7 @@ export function authenticate(repos: Repos, opt: SessionOptions): RequestHandler 
           const role = await repos.roles.byId(u.roleId);
           req.principal = {
             kind: 'user', id: u.id, username: u.username, displayName: u.displayName, roleId: u.roleId, roleName: u.roleName, systemKey: u.roleSystemKey,
-            permissions: (role?.permissions ?? []) as Permission[], sessionHash: hash, csrfToken: s.csrfToken,
+            permissions: effectivePermissions(role?.permissions ?? []), sessionHash: hash, csrfToken: s.csrfToken,
           };
           if (now - s.lastSeenAt.getTime() > 60_000) await repos.sessions.touch(hash);
         }
