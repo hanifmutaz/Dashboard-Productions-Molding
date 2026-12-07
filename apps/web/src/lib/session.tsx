@@ -61,4 +61,6 @@ export function useSession(): Ctx {
   if (!c) throw new Error('SessionProvider missing');
   return c;
 }
+/** For shared components that may render outside a SessionProvider (tests, previews): null instead of throwing. */
+export const useOptionalSession = (): Ctx | null => useContext(SessionContext);
 export const useSettings = () => useSession().settings;

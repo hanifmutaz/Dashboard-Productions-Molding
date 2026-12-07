@@ -19,6 +19,8 @@ export const PERMISSIONS = {
   manageRoles: 'admin.roles.manage',
   viewAudit: 'admin.audit.view',
   manageKiosks: 'admin.kiosks.manage',
+  viewFreshnessNotice: 'notice.freshness.view',
+  viewDataQualityNotice: 'notice.dataquality.view',
 } as const;
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 export const ALL_PERMISSIONS = Object.values(PERMISSIONS) as Permission[];
@@ -43,9 +45,11 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'admin.roles.manage': 'Kelola role & permission',
   'admin.audit.view': 'Lihat audit log',
   'admin.kiosks.manage': 'Provision / cabut kiosk',
+  'notice.freshness.view': 'Lihat peringatan data terlambat',
+  'notice.dataquality.view': 'Lihat catatan kualitas data',
 };
 
-const ALL_USERS: Permission[] = [PERMISSIONS.viewProduction, PERMISSIONS.viewUtilization, PERMISSIONS.viewStopTime, PERMISSIONS.viewMachineDetail, PERMISSIONS.viewSettings];
+const ALL_USERS: Permission[] = [PERMISSIONS.viewProduction, PERMISSIONS.viewUtilization, PERMISSIONS.viewStopTime, PERMISSIONS.viewMachineDetail, PERMISSIONS.viewSettings, PERMISSIONS.viewFreshnessNotice];
 /** Default matrix (STATE §8). Super admin is the only role with role/permission, settings edit, audit and stop-category edit;
  *  stop-category edit can be granted to any custom role from Admin ▸ Roles & permissions. */
 export const DEFAULT_ROLE_PERMISSIONS = {
@@ -56,6 +60,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     PERMISSIONS.exportProduction, PERMISSIONS.exportUtilization, PERMISSIONS.exportStopTime, PERMISSIONS.exportSales,
     PERMISSIONS.viewMasterData, PERMISSIONS.editMasterData,
     PERMISSIONS.manageUsers, PERMISSIONS.manageKiosks,
+    PERMISSIONS.viewDataQualityNotice,
   ],
   user: ALL_USERS,
 } satisfies Record<string, Permission[]>;

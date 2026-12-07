@@ -38,3 +38,19 @@ Aturan yang ditegakkan server (bukan hanya UI):
 3. **Mengelola user**: edit, nonaktifkan, dan reset password hanya untuk user yang permission role-nya subset dari permission pelaku (Super admin dikecualikan). Mencegah Admin mengambil alih akun role yang lebih tinggi.
 4. **Kolom NG (gram)** di Export Data butuh Lihat Scrap. **Capture quality snapshot** butuh Edit Master Data.
 5. **Export Utilization / Stop Time / Sales** adalah kontrol UI: CSV dibuat di browser dari data yang sudah boleh dilihat. Pembatas data yang sebenarnya adalah permission Lihat. Hanya export berbasis server (Export Data dan stop-report) yang ditegakkan di API lewat `exportProduction`.
+
+## Catatan ADR-018 — permission notifikasi data
+
+Dua permission mandiri (tanpa prasyarat) mengatur peringatan yang bisa mengganggu:
+
+| Permission | Mengatur | Default |
+|---|---|---|
+| `notice.freshness.view` | Banner kuning "Data terlambat" | Super admin, Admin, User |
+| `notice.dataquality.view` | Blok lipat "Catatan kualitas data" (duplikat, Plan/Actual kosong, kalender, dst.) | Super admin, Admin |
+
+Aturan:
+- **Selalu tampil, tidak bisa dimatikan permission**: gagal memuat, sumber tidak tersedia, status belum diketahui, dan kondisi "bukan real-time" (`TOO_OLD`, `PERSISTENT_SNAPSHOT`). Dalam kondisi ini angka disembunyikan atau tidak bisa dipercaya sebagai data hidup.
+- Tanpa `notice.freshness.view`, keterlambatan tetap terlihat lewat indikator topbar ("Data terlambat · N menit lalu") dan indikator Machine Detail/kiosk. Yang hilang hanya banner di atas konten.
+- **Catatan kualitas data difilter di server** (`scrubNoticesMiddleware`, dipasang di semua route `/v1`), bukan hanya disembunyikan di UI. Kiosk dan pemanggil tanpa permission tidak menerimanya. Notice status/kesegaran tidak pernah dibuang.
+- Role sistem disinkronkan ke `DEFAULT_ROLE_PERMISSIONS` oleh `npm run db:migrate`, jadi tidak perlu migrasi SQL.
+- Klasifikasi notice (status vs kualitas) ada di satu tempat: `packages/contracts/src/notices.ts`.

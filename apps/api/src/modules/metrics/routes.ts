@@ -17,12 +17,14 @@ import { readSettings } from '../settings/routes.js';
 import { categoryResolver } from './categories.js';
 import { applyFreshness, currentProductionDate } from './freshness.js';
 import { findPersonnelPhoto, isPhotoNik } from './personnelPhotos.js';
+import { scrubNoticesMiddleware } from './notices.js';
 import { buildDailyRates, buildMachineDetail, buildMachineList, buildProduction, buildSales, buildScrap, buildStopTime, buildUtilization, partKey, daysBetween, filterMachines, latestMachineRecord, redactSalesFromScrap, type Range, type ScrapMaterial, type ScrapPart } from './views.js';
 
 export interface MetricsCache { settings: SettingsBody | null; categories: StopCategory[] | null }
 
 export function metricsRoutes(repos: Repos, conmas: ConmasSource, cache: MetricsCache, tzOffsetMinutes: number, employeePhotoDir?: string, operationsPool?: pg.Pool): Router {
   const r = Router();
+  r.use('/v1', scrubNoticesMiddleware);
   const settings = async () => (cache.settings ??= await readSettings(repos));
   const categories = async () => (cache.categories ??= await repos.master.categories());
   const shiftDate = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);

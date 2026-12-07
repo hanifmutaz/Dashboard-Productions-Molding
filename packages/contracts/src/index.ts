@@ -1,4 +1,5 @@
 export * from './envelope.js';
+export * from './notices.js';
 export * from './common.js';
 export * from './permissions.js';
 export * from './auth.js';

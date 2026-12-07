@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, PERMISSIONS, PERMISSION_REQUIRES, RangeQuerySchema, RoleUpsertSchema, SettingsBodySchema, effectivePermissions, isSubset, metric, withPrerequisites, withoutDependants } from '../src/index.js';
+import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, PERMISSIONS, PERMISSION_REQUIRES, RangeQuerySchema, RoleUpsertSchema, SettingsBodySchema, effectivePermissions, hasSevereStale, isStatusNotice, isSubset, metric, withPrerequisites, withoutDependants } from '../src/index.js';
 
 describe('contracts', () => {
   it('metric never turns null into 0', () => {
@@ -78,5 +78,24 @@ describe('permission prerequisites', () => {
   it('editor helpers: selecting adds prerequisites, deselecting removes dependants', () => {
     expect(withPrerequisites([PERMISSIONS.exportSales]).sort()).toEqual([PERMISSIONS.exportSales, PERMISSIONS.viewSales].sort());
     expect(withoutDependants([PERMISSIONS.viewSales, PERMISSIONS.exportSales], PERMISSIONS.viewSales)).toEqual([]);
+  });
+});
+
+describe('notice permissions', () => {
+  it('defaults: super admin and admin see everything, User sees the stale warning but not data-quality notes', () => {
+    expect(DEFAULT_ROLE_PERMISSIONS.superAdmin).toEqual(expect.arrayContaining([PERMISSIONS.viewFreshnessNotice, PERMISSIONS.viewDataQualityNotice]));
+    expect(DEFAULT_ROLE_PERMISSIONS.admin).toEqual(expect.arrayContaining([PERMISSIONS.viewFreshnessNotice, PERMISSIONS.viewDataQualityNotice]));
+    expect(DEFAULT_ROLE_PERMISSIONS.user).toContain(PERMISSIONS.viewFreshnessNotice);
+    expect(DEFAULT_ROLE_PERMISSIONS.user).not.toContain(PERMISSIONS.viewDataQualityNotice);
+  });
+  it('the two notice permissions stand alone (no prerequisites) and survive effectivePermissions', () => {
+    expect(effectivePermissions([PERMISSIONS.viewFreshnessNotice, PERMISSIONS.viewDataQualityNotice])).toEqual([PERMISSIONS.viewFreshnessNotice, PERMISSIONS.viewDataQualityNotice]);
+  });
+  it('classifies source/freshness vs data-quality notices, and what is always shown', () => {
+    for (const code of ['STALE', 'TOO_OLD', 'NO_TODAY_RECORDS', 'FRESHNESS_UNKNOWN', 'PERSISTENT_SNAPSHOT', 'CONMAS_SCHEMA_DRIFT']) expect(isStatusNotice({ code, message: '' })).toBe(true);
+    for (const code of ['DUPLICATE_ROWS', 'MISSING_OUTPUT', 'CALENDAR_MISSING']) expect(isStatusNotice({ code, message: '' })).toBe(false);
+    expect(hasSevereStale([{ code: 'STALE', message: '' }])).toBe(false);
+    expect(hasSevereStale([{ code: 'TOO_OLD', message: '' }])).toBe(true);
+    expect(hasSevereStale([{ code: 'PERSISTENT_SNAPSHOT', message: '' }])).toBe(true);
   });
 });

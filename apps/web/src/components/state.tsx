@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Notice, ViewDataEnvelope } from '@mpd/contracts';
+import { PERMISSIONS, hasSevereStale, isStatusNotice, type ViewDataEnvelope } from '@mpd/contracts';
 import { Link, useInRouterContext } from 'react-router';
 import { ApiFailure } from '../lib/api';
+import { useOptionalSession } from '../lib/session';
 
 interface EnvelopeBannerProps {
   env?: ViewDataEnvelope<unknown>;
@@ -10,9 +11,8 @@ interface EnvelopeBannerProps {
   retrying?: boolean;
 }
 
-/** Notice yang menjelaskan KONDISI SUMBER / KESEGARAN data tampil di baris status. Selain itu = catatan kualitas data. */
-const STATUS_CODES = new Set(['NO_TODAY_RECORDS', 'STALE', 'TOO_OLD', 'PARTIAL_FRESHNESS', 'FRESHNESS_UNKNOWN', 'PERSISTENT_SNAPSHOT']);
-export const isStatusNotice = (n: Notice): boolean => STATUS_CODES.has(n.code) || n.code.startsWith('CONMAS_');
+/** Notice kondisi sumber / kesegaran tampil di baris status; selain itu = catatan kualitas data (klasifikasi bersama di contracts). */
+export { isStatusNotice };
 
 const NOTE_LABELS: Record<string, string> = {
   DUPLICATE_ROWS: 'Baris duplikat/revisi', AMBIGUOUS_REVISIONS: 'Revisi ambigu', MISSING_OUTPUT: 'Plan/Actual kosong',
@@ -20,12 +20,16 @@ const NOTE_LABELS: Record<string, string> = {
   CALENDAR_MISSING: 'Kalender belum lengkap', CALENDAR_COMPARISON: 'Pembanding kalender', CALENDAR_SHIFT: 'Kalender per shift',
   SCHEDULE_KPI: 'KPI jadwal', SCHEDULE_KPI_INCOMPLETE: 'KPI jadwal belum lengkap',
 };
-const noteLabel = (n: Notice) => NOTE_LABELS[n.code] ?? n.code;
+const noteLabel = (n: { code: string }) => NOTE_LABELS[n.code] ?? n.code;
 
 /** Dua bagian terpisah: (1) baris status kesegaran/sumber data, (2) catatan kualitas data yang bisa dilipat.
  * Status tidak lagi ikut memerah hanya karena ada catatan kualitas data. */
 export function EnvelopeBanner({ env, error, onRetry, retrying = false }: EnvelopeBannerProps) {
   const inRouter = useInRouterContext();
+  const session = useOptionalSession();
+  // Outside a session (tests) nothing is hidden. "Data terlambat" follows the permission, except "not real-time" (too old / snapshot), which always shows.
+  const mayWarnStale = session ? session.can(PERMISSIONS.viewFreshnessNotice) : true;
+  const mayOpenSettings = session ? session.can(PERMISSIONS.viewSettings) : true;
   const failure = Boolean(error) || env?.state === 'error';
   const unavailable = env?.state === 'unavailable' || env?.freshness === 'unavailable';
   const uncertain = env?.freshness === 'unknown';
@@ -33,7 +37,8 @@ export function EnvelopeBanner({ env, error, onRetry, retrying = false }: Envelo
   const bad = failure || unavailable || uncertain;
   const statusNotices = env?.notices.filter(isStatusNotice) ?? [];
   const notes = env?.notices.filter((n) => !isStatusNotice(n)) ?? [];
-  const showStatus = bad || stale;
+  const showStale = stale && (mayWarnStale || hasSevereStale(env?.notices ?? []));
+  const showStatus = bad || showStale;
   if (!showStatus && !notes.length) return null;
 
   const title = failure ? 'Gagal memuat data' : unavailable ? 'Sumber data tidak tersedia' : uncertain ? 'Status data belum diketahui' : 'Data terlambat';
@@ -49,7 +54,7 @@ export function EnvelopeBanner({ env, error, onRetry, retrying = false }: Envelo
             <strong>{title}</strong>
             {description && <span> · {description}</span>}
             {!error && env?.sourceUpdatedAt && <span> · Sumber terakhir update <time dateTime={env.sourceUpdatedAt} className="mono">{new Date(env.sourceUpdatedAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>}
-            {inRouter && !error && statusNotices.some((n) => n.code === 'STALE' || n.code === 'TOO_OLD' || n.code === 'PARTIAL_FRESHNESS') && (
+            {inRouter && mayOpenSettings && !error && statusNotices.some((n) => n.code === 'STALE' || n.code === 'TOO_OLD' || n.code === 'PARTIAL_FRESHNESS') && (
               <span> · <Link className="lnk" to="/settings">Atur batas waktu data</Link></span>
             )}
             {rid && <span> · Request ID <span className="mono">{rid}</span></span>}
