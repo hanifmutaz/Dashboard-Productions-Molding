@@ -219,3 +219,29 @@ describe('role boundaries do not leak', () => {
     await se.agent.get('/api/v1/monitoring/production?from=2026-11-01&to=2026-11-03').expect(403);
   });
 });
+
+describe('password policy: minimum 10 characters on every path', () => {
+  const body9 = 'a1b2c3d4e'; const body10 = 'a1b2c3d4e5';
+  it('self-registration: 9 is refused, 10 is accepted', async () => {
+    const reg = (password: string, email: string) => request(app).post('/api/auth/register').set('Origin', ORIGIN).send({ email, displayName: 'Budi Santoso', department: 'Molding', purpose: 'Butuh lihat Production harian', password });
+    await reg(body9, 'nine@example.com').expect(400);
+    await reg(body10, 'ten@example.com').expect(202);
+  });
+  it('admin creating a user and resetting a password: 9 is refused, 10 is accepted', async () => {
+    const a = await login('admin1');
+    const roleId = ctx.roles.find((r) => r.systemKey === 'user')!.id;
+    const user = (password: string, n: string) => a.agent.post('/api/admin/users').set('Origin', ORIGIN).set('X-CSRF-Token', a.csrf).send({ username: n, email: `${n}@example.com`, displayName: n, department: null, roleId, password });
+    await user(body9, 'nine').expect(400);
+    const ok = await user(body10, 'tenchar').expect(201);
+    const reset = (password: string) => a.agent.post(`/api/admin/users/${(ok.body as { id: string }).id}/password`).set('Origin', ORIGIN).set('X-CSRF-Token', a.csrf).send({ password });
+    await reset(body9).expect(400);
+    await reset('z9y8x7w6v5').expect(204);
+  });
+  it('changing your own password: 9 is refused, 10 works and can log in afterwards', async () => {
+    const v = await login('viewer');
+    const change = (newPassword: string) => v.agent.post('/api/auth/password').set('Origin', ORIGIN).set('X-CSRF-Token', v.csrf).send({ currentPassword: 'correct-horse-battery', newPassword });
+    await change(body9).expect(400);
+    await change(body10).expect(204);
+    await request(app).post('/api/auth/login').set('Origin', ORIGIN).send({ email: 'viewer@example.com', password: body10 }).expect(204);
+  });
+});

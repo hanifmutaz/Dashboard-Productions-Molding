@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EmailSchema } from './auth.js';
+import { EmailSchema, NewPasswordSchema } from './auth.js';
 import { ALL_PERMISSIONS, PERMISSION_LABELS, missingPrerequisites, type Permission } from './permissions.js';
 
 const PermissionEnum = z.enum(ALL_PERMISSIONS as [string, ...string[]]);
@@ -21,7 +21,7 @@ export const UserCreateSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   department: z.string().trim().max(120).nullable(),
   roleId: z.string().uuid(),
-  password: z.string().min(12).max(256),
+  password: NewPasswordSchema,
 });
 export const UserUpdateSchema = z.object({ email: EmailSchema.nullable(), displayName: z.string().trim().min(1).max(120), department: z.string().trim().max(120).nullable(), roleId: z.string().uuid(), active: z.boolean(), version: z.number().int() });
 export const REGISTRATION_STATUSES = ['pending', 'approved', 'rejected'] as const;
@@ -34,6 +34,6 @@ export type Registration = z.infer<typeof RegistrationSchema>;
 export const RegistrationQuerySchema = z.object({ status: z.enum(['pending', 'rejected']).default('pending') });
 export const RegistrationApproveSchema = z.object({ roleId: z.string().uuid(), version: z.number().int() });
 export const RegistrationRejectSchema = z.object({ note: z.string().trim().max(200).nullable(), version: z.number().int() });
-export const PasswordResetSchema = z.object({ password: z.string().min(12).max(256) });
+export const PasswordResetSchema = z.object({ password: NewPasswordSchema });
 export interface AuditEntry { id: string; at: string; actor: string | null; requestId: string | null; action: string; objectType: string | null; objectId: string | null; result: 'success' | 'failure' | 'denied'; detail: unknown }
 export const AuditQuerySchema = z.object({ action: z.string().max(60).optional(), actor: z.string().max(64).optional(), before: z.string().optional(), limit: z.coerce.number().int().min(1).max(200).default(50), mine: z.enum(['true']).optional() });

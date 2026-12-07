@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { MIN_PASSWORD_LENGTH } from '@mpd/contracts';
 import { loadConfig } from '../config.js';
 import { createAppPool } from '../db/pools.js';
 import { hashPassword } from '../modules/auth/password.js';
@@ -12,8 +13,8 @@ const rl = createInterface({ input: stdin, output: stdout });
 
 async function main() {
   const username = (await rl.question('Username yang di-reset: ')).trim();
-  const password = await rl.question('Password baru (min 12 karakter): ');
-  if (!/^[A-Za-z0-9._-]{3,64}$/.test(username) || password.length < 12) throw new Error('Input tidak valid.');
+  const password = await rl.question(`Password baru (min ${MIN_PASSWORD_LENGTH} karakter): `);
+  if (!/^[A-Za-z0-9._-]{3,64}$/.test(username) || password.length < MIN_PASSWORD_LENGTH) throw new Error('Input tidak valid.');
   const u = await pool.query<{ id: string; active: boolean }>('SELECT id, active FROM app_user WHERE lower(username) = lower($1)', [username]);
   const user = u.rows[0];
   if (!user) throw new Error('User tidak ditemukan.');

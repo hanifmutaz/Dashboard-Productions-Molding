@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, PERMISSIONS, PERMISSION_REQUIRES, RangeQuerySchema, RoleUpsertSchema, SettingsBodySchema, effectivePermissions, hasSevereStale, isStatusNotice, isSubset, metric, withPrerequisites, withoutDependants } from '../src/index.js';
+import { ChangePasswordSchema, LoginRequestSchema, MIN_PASSWORD_LENGTH, PasswordResetSchema, RegisterRequestSchema, UserCreateSchema, ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, PERMISSIONS, PERMISSION_REQUIRES, RangeQuerySchema, RoleUpsertSchema, SettingsBodySchema, effectivePermissions, hasSevereStale, isStatusNotice, isSubset, metric, withPrerequisites, withoutDependants } from '../src/index.js';
 
 describe('contracts', () => {
   it('metric never turns null into 0', () => {
@@ -97,5 +97,30 @@ describe('notice permissions', () => {
     expect(hasSevereStale([{ code: 'STALE', message: '' }])).toBe(false);
     expect(hasSevereStale([{ code: 'TOO_OLD', message: '' }])).toBe(true);
     expect(hasSevereStale([{ code: 'PERSISTENT_SNAPSHOT', message: '' }])).toBe(true);
+  });
+});
+
+describe('password minimum length', () => {
+  const pw = (n: number) => 'a'.repeat(n);
+  const register = (password: string) => RegisterRequestSchema.safeParse({ email: 'budi@example.com', displayName: 'Budi', department: 'Molding', purpose: 'Butuh lihat Production', password });
+  const create = (password: string) => UserCreateSchema.safeParse({ username: 'budi', email: 'budi@example.com', displayName: 'Budi', department: null, roleId: '3f2c8a52-6f0e-4a55-9a43-0d6a2f4d8a10', password });
+  it('is 10', () => { expect(MIN_PASSWORD_LENGTH).toBe(10); });
+  it('every way of setting a password rejects 9 characters and accepts exactly 10', () => {
+    expect(register(pw(9)).success).toBe(false);
+    expect(register(pw(10)).success).toBe(true);
+    expect(create(pw(9)).success).toBe(false);
+    expect(create(pw(10)).success).toBe(true);
+    expect(PasswordResetSchema.safeParse({ password: pw(9) }).success).toBe(false);
+    expect(PasswordResetSchema.safeParse({ password: pw(10) }).success).toBe(true);
+    expect(ChangePasswordSchema.safeParse({ currentPassword: 'x', newPassword: pw(9) }).success).toBe(false);
+    expect(ChangePasswordSchema.safeParse({ currentPassword: 'x', newPassword: pw(10) }).success).toBe(true);
+  });
+  it('keeps the upper bound and tells the user the real minimum', () => {
+    expect(register(pw(257)).success).toBe(false);
+    const r = register(pw(5));
+    expect(r.success ? '' : r.error.issues[0]!.message).toBe('Password minimal 10 karakter.');
+  });
+  it('login never enforces a minimum, so existing longer passwords are unaffected', () => {
+    expect(LoginRequestSchema.safeParse({ email: 'budi@example.com', password: 'x' }).success).toBe(true);
   });
 });

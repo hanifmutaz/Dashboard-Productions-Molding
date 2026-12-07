@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PERMISSIONS, PERMISSION_LABELS, PERMISSION_REQUIRES, withPrerequisites, withoutDependants, type AuditEntry, type KioskDevice, type PairingCode, type Permission, type Registration, type Role, type User } from '@mpd/contracts';
+import { MIN_PASSWORD_LENGTH, PERMISSIONS, PERMISSION_LABELS, PERMISSION_REQUIRES, withPrerequisites, withoutDependants, type AuditEntry, type KioskDevice, type PairingCode, type Permission, type Registration, type Role, type User } from '@mpd/contracts';
 import { ApiFailure, api, qs } from '../lib/api';
 import { useSession } from '../lib/session';
 import { DataTable } from '../components/table';
@@ -170,7 +170,7 @@ export function UsersPage() {
             <div className="fld"><label htmlFor="un">Name</label><input id="un" value={edit.displayName ?? ''} onChange={(e) => setEdit({ ...edit, displayName: e.target.value })} required /></div>
             <div className="fld"><label htmlFor="ud">Department</label><input id="ud" value={edit.department ?? ''} onChange={(e) => setEdit({ ...edit, department: e.target.value })} /></div>
             <div className="fld"><label htmlFor="ur">Role</label><select id="ur" value={edit.roleId ?? ''} onChange={(e) => setEdit({ ...edit, roleId: e.target.value })}>{assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
-            {!edit.id && <div className="fld"><label htmlFor="up">Initial password</label><input id="up" type="password" autoComplete="new-password" minLength={12} value={edit.password ?? ''} onChange={(e) => setEdit({ ...edit, password: e.target.value })} required /><div className="hint">Min 12 karakter · sampaikan langsung ke user</div></div>}
+            {!edit.id && <div className="fld"><label htmlFor="up">Initial password</label><input id="up" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} value={edit.password ?? ''} onChange={(e) => setEdit({ ...edit, password: e.target.value })} required /><div className="hint">Min {MIN_PASSWORD_LENGTH} karakter · sampaikan langsung ke user</div></div>}
             {edit.id && <div className="fld"><span className="lb">Status</span><label className="tog"><input type="checkbox" checked={!!edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Active</label></div>}
             {err && <div className="banner e" style={{ gridColumn: '1/-1' }}>{err}</div>}
             <div style={{ gridColumn: '1/-1', display: 'flex', gap: 'var(--s-size-8)', justifyContent: 'flex-end' }}>
@@ -180,12 +180,12 @@ export function UsersPage() {
           </form>
           {edit.id && resetPassword !== null && <form className="form" aria-label="Reset password" onSubmit={(e) => {
             e.preventDefault();
-            if (resetPassword.length >= 12 && !resetPw.isPending) resetPw.mutate({ id: edit.id!, password: resetPassword });
+            if (resetPassword.length >= MIN_PASSWORD_LENGTH && !resetPw.isPending) resetPw.mutate({ id: edit.id!, password: resetPassword });
           }}>
             <label className="fld" htmlFor="new-admin-password">New password
-              <input id="new-admin-password" type="password" autoComplete="new-password" minLength={12} required value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
+              <input id="new-admin-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
             </label>
-            <div><button className="btn pri" type="submit" disabled={resetPw.isPending || resetPassword.length < 12}>Confirm reset</button> <button className="btn" type="button" disabled={resetPw.isPending} onClick={() => setResetPassword(null)}>Cancel</button></div>
+            <div><button className="btn pri" type="submit" disabled={resetPw.isPending || resetPassword.length < MIN_PASSWORD_LENGTH}>Confirm reset</button> <button className="btn" type="button" disabled={resetPw.isPending} onClick={() => setResetPassword(null)}>Cancel</button></div>
           </form>}
         </Modal>
       )}

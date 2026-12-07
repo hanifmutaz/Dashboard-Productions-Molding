@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PERMISSION_LABELS, PreferencesSchema, type AuditEntry, type Permission, type Preferences } from '@mpd/contracts';
+import { MIN_PASSWORD_LENGTH, PERMISSION_LABELS, PreferencesSchema, type AuditEntry, type Permission, type Preferences } from '@mpd/contracts';
 import { ApiFailure, api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { PRESETS } from '../lib/period';
@@ -54,12 +54,12 @@ export function ProfilePage() {
                 ))}
                 <div className="x"><span>Edit ConMas source data</span><b className="bad">✕ Read-only</b></div>
               </div></div></div>
-            <div className="card"><div className="ch"><div><h3>Change password</h3><p>Minimal 12 karakter · semua sesi Anda akan keluar</p></div></div>
+            <div className="card"><div className="ch"><div><h3>Change password</h3><p>Minimal {MIN_PASSWORD_LENGTH} karakter · semua sesi Anda akan keluar</p></div></div>
               <div className="cb"><form className="form" onSubmit={(e) => { e.preventDefault(); setPwMsg(null); if (pw.newPassword !== pw.confirm) { setPwMsg('Konfirmasi password tidak sama.'); return; } changePw.mutate(undefined); }}>
                 <div className="fld"><label htmlFor="pw0">Current password</label><input id="pw0" type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
-                <div className="fld"><label htmlFor="pw1">New password</label><input id="pw1" type="password" autoComplete="new-password" minLength={12} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></div>
+                <div className="fld"><label htmlFor="pw1">New password</label><input id="pw1" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></div>
                 <div className="fld"><label htmlFor="pw2">Confirm new password</label><input id="pw2" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></div>
-                <div className="fld" style={{ alignSelf: 'end' }}><button className="btn pri" type="submit" disabled={changePw.isPending || pw.newPassword.length < 12}>Change password</button></div>
+                <div className="fld" style={{ alignSelf: 'end' }}><button className="btn pri" type="submit" disabled={changePw.isPending || pw.newPassword.length < MIN_PASSWORD_LENGTH}>Change password</button></div>
                 {pwMsg && <div className="banner e" style={{ gridColumn: '1/-1' }}>{pwMsg}</div>}
               </form></div></div>
           </div>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { MIN_PASSWORD_LENGTH } from '@mpd/contracts';
 import { OrganizationName } from '../components/OrganizationName';
 import { ApiFailure, api } from '../lib/api';
 import { APP_VERSION } from '../shell/AppShell';
@@ -24,7 +25,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-const MIN_PASSWORD = 12;
+const MIN_PASSWORD = MIN_PASSWORD_LENGTH;
 
 /** Form daftar akun mandiri (port dari Production-Dashboard-PD). Akun pending sampai admin menyetujui dan memilih role. */
 function RegisterForm({ onBack }: { onBack: (email?: string) => void }) {

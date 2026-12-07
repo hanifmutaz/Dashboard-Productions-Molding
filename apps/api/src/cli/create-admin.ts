@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { MIN_PASSWORD_LENGTH } from '@mpd/contracts';
 import { loadConfig } from '../config.js';
 import { createAppPool } from '../db/pools.js';
 import { hashPassword } from '../modules/auth/password.js';
@@ -14,8 +15,8 @@ async function main() {
   const username = (await rl.question('Username super admin: ')).trim();
   const email = (await rl.question('Email (dipakai untuk login): ')).trim().toLowerCase();
   const displayName = (await rl.question('Nama tampilan: ')).trim();
-  const password = await rl.question('Password (min 12 karakter): ');
-  if (!/^[A-Za-z0-9._-]{3,64}$/.test(username) || !EMAIL.test(email) || !displayName || password.length < 12) throw new Error('Input tidak valid.');
+  const password = await rl.question(`Password (min ${MIN_PASSWORD_LENGTH} karakter): `);
+  if (!/^[A-Za-z0-9._-]{3,64}$/.test(username) || !EMAIL.test(email) || !displayName || password.length < MIN_PASSWORD_LENGTH) throw new Error('Input tidak valid.');
   const role = await pool.query<{ id: string }>("SELECT id FROM app_role WHERE system_key = 'superAdmin'");
   if (!role.rows[0]) throw new Error('Jalankan db:migrate terlebih dahulu.');
   const id = randomUUID();
