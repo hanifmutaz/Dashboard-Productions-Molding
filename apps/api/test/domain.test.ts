@@ -361,6 +361,15 @@ describe('stop event = continuous run of hours (owner 2026-11-27)', () => {
     expect(v.details[0]).toMatchObject({ detail: 'Alarm Camera', events: 2, minutes: 180 });
     expect(v.byMachine[0]!.events).toBe(2);
   });
+  it('each event keeps date, shift and first hour so the log can show when it happened', () => {
+    const v = events([rec({ date: '2026-11-18', shift: '1', slots: [stop(3), stop(4), stop(7)] }), rec({ date: '2026-11-19', shift: '2', slots: [stop(0, 'Alarm Robot', 30, 14)] })]);
+    expect(v.byMachine[0]!.occurrences).toEqual([
+      expect.objectContaining({ date: '2026-11-18', shift: '1', time: '09:00', detail: 'Alarm Camera', minutes: 120 }),
+      expect.objectContaining({ date: '2026-11-18', shift: '1', time: '13:00', detail: 'Alarm Camera', minutes: 60 }),
+      expect.objectContaining({ date: '2026-11-19', shift: '2', time: '14:00', detail: 'Alarm Robot', minutes: 30 }),
+    ]);
+    expect(v.byMachine[0]!.occurrences).toHaveLength(v.byMachine[0]!.events);
+  });
   it('a different detail in the next hour is a separate event', () => {
     expect(events([rec({ slots: [stop(3, 'Alarm Camera'), stop(4, 'Alarm Robot')] })]).totals.events).toBe(2);
   });

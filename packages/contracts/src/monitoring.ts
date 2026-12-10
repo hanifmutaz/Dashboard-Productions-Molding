@@ -69,6 +69,8 @@ export interface UtilizationView { range: ProductionView['range']; totals: Utili
 
 export interface StopCategoryRef { id: string; short: string; name: string; group: LossGroup; color: string; infoOnly: boolean; oeeBucket: 'A' | 'P' | '-' }
 export interface StopAgg { minutes: number; events: number }
+/** One merged stop event with when/where it happened: production date, shift, first hour of the run, machine. */
+export interface StopOccurrence { date: string; shift: '1' | '2' | '3'; startMinuteOfDay: number; time: string; machineNo: string; categoryId: string; detail: string; minutes: number }
 export interface StopTimeView {
   range: ProductionView['range'];
   categories: StopCategoryRef[];
@@ -78,8 +80,8 @@ export interface StopTimeView {
   byCategory: (StopAgg & { categoryId: string })[];
   byGroup: (StopAgg & { group: LossGroup; categories: number })[];
   byShift: { shift: '1' | '2' | '3'; minutes: number }[];
-  byMachine: (StopAgg & { machineNo: string; productName: string | null; categories: Record<string, number>; details: { categoryId: string; detail: string; minutes: number; events: number }[] })[];
-  byProduct: (StopAgg & { productName: string; machines: string[]; categories: Record<string, number>; details: { categoryId: string; detail: string; minutes: number; events: number }[] })[];
+  byMachine: (StopAgg & { machineNo: string; productName: string | null; categories: Record<string, number>; details: { categoryId: string; detail: string; minutes: number; events: number }[]; occurrences: StopOccurrence[] })[];
+  byProduct: (StopAgg & { productName: string; machines: string[]; categories: Record<string, number>; details: { categoryId: string; detail: string; minutes: number; events: number }[]; occurrences: StopOccurrence[] })[];
   details: (StopAgg & { detail: string; categoryId: string; machines: string[] })[];
 }
 export const StopQuerySchema = z.object({ group: LossGroupSchema.optional(), category: z.string().max(40).optional(), includeInfo: z.enum(['true', 'false']).optional() });

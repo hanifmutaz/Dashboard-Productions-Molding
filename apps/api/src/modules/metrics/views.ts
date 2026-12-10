@@ -1,7 +1,7 @@
 import {
   MACHINE_PERSONNEL_ROLES, SHIFT_START_HOURS, metric, shiftStartsOf, type Metric,
   type DailyRatesView, type LossGroup, type MachineDetailView, type MachineListView, type MachineProduction, type MachineUtilization, type ProductionTotals, type ProductionView, type ScrapMaterialRow, type ScrapPartRow, type ScrapPeriodRow, type ScrapView, type SalesPartRow, type SalesPeriodRow, type SalesView,
-  type SettingsBody, type StopCategoryRef, type StopTimeView, type UtilizationTotals, type UtilizationView,
+  type SettingsBody, type StopCategoryRef, type StopOccurrence, type StopTimeView, type UtilizationTotals, type UtilizationView,
 } from '@mpd/contracts';
 import { machineSort, type SourceRecord } from '../conmas/source.js';
 import { GROUPS } from './categories.js';
@@ -199,6 +199,14 @@ function detailsOf(evs: Ev[]) {
   });
   return [...m.values()].sort((a, b) => b.minutes - a.minutes);
 }
+/** When/where each merged stop event happened (production date, shift, first hour), oldest first. */
+function occurrencesOf(evs: Ev[]): StopOccurrence[] {
+  const origin = SHIFT_START_HOURS[0] * 60;
+  const rel = (m: number) => (m - origin + 1440) % 1440;
+  return evs
+    .map((e) => ({ date: e.date, shift: e.shift, startMinuteOfDay: e.startMinuteOfDay, time: `${pad(Math.floor(e.startMinuteOfDay / 60))}:00`, machineNo: e.machineNo, categoryId: e.cat.id, detail: e.detail, minutes: e.minutes }))
+    .sort((a, b) => a.date.localeCompare(b.date) || rel(a.startMinuteOfDay) - rel(b.startMinuteOfDay) || machineSort(a.machineNo, b.machineNo));
+}
 const catMinutes = (evs: Ev[]) => evs.reduce<Record<string, number>>((o, e) => ((o[e.cat.id] = (o[e.cat.id] ?? 0) + e.minutes), o), {});
 
 export function buildStopTime(records: SourceRecord[], prev: SourceRecord[] | null, range: Range, refs: StopCategoryRef[], resolve: Resolve, f: StopFilter): StopTimeView {
@@ -211,10 +219,10 @@ export function buildStopTime(records: SourceRecord[], prev: SourceRecord[] | nu
   const byCategory = Object.entries(catMinutes(evs)).map(([categoryId, minutes]) => ({ categoryId, minutes, events: evs.filter((e) => e.cat.id === categoryId).length })).sort((a, b) => b.minutes - a.minutes);
   const byGroup = [...groupBy(evs, (e) => e.cat.group).entries()].map(([group, list]) => ({ group, minutes: sum(list, (e) => e.minutes), events: list.length, categories: new Set(list.map((e) => e.cat.id)).size })).sort((a, b) => b.minutes - a.minutes);
   const byMachine = [...groupBy(evs, (e) => e.machineNo).entries()].map(([machineNo, list]) => ({
-    machineNo, productName: list[0]!.productName, minutes: sum(list, (e) => e.minutes), events: list.length, categories: catMinutes(list), details: detailsOf(list),
+    machineNo, productName: list[0]!.productName, minutes: sum(list, (e) => e.minutes), events: list.length, categories: catMinutes(list), details: detailsOf(list), occurrences: occurrencesOf(list),
   })).sort((a, b) => b.minutes - a.minutes);
   const byProduct = [...groupBy(evs, (e) => e.productName ?? '(tanpa nama produk)').entries()].map(([productName, list]) => ({
-    productName, machines: [...new Set(list.map((e) => e.machineNo))].sort(machineSort), minutes: sum(list, (e) => e.minutes), events: list.length, categories: catMinutes(list), details: detailsOf(list),
+    productName, machines: [...new Set(list.map((e) => e.machineNo))].sort(machineSort), minutes: sum(list, (e) => e.minutes), events: list.length, categories: catMinutes(list), details: detailsOf(list), occurrences: occurrencesOf(list),
   })).sort((a, b) => b.minutes - a.minutes);
   const details = detailsOf(evs).map((d) => ({ ...d, machines: [...new Set(evs.filter((e) => e.cat.id === d.categoryId && e.detail === d.detail).map((e) => e.machineNo))].sort(machineSort) }));
   const prevEvs = prev ? stopEvents(filterShift(prev, range.shift), resolve, f) : null;

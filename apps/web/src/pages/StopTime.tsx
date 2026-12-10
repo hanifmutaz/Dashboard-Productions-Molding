@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { PERMISSIONS, type LossGroup, type StopCategoryRef, type StopTimeView } from '@mpd/contracts';
+import { PERMISSIONS, type LossGroup, type StopCategoryRef, type StopOccurrence, type StopTimeView } from '@mpd/contracts';
 import { useSession } from '../lib/session';
 import { delta } from '../lib/status';
 import { f1, fmt, tokenColor } from '../lib/format';
@@ -62,6 +62,13 @@ export function StopTimePage() {
     downloadCsv(`molding_stop_details_${v.range.from}_${v.range.to}.csv`, [['Rank', 'Detail', 'Category', 'Group', 'Events', 'Minutes', 'Share %', 'Machines'],
       ...(v?.details ?? []).map((d, i) => [i + 1, d.detail, catOf(d.categoryId).short, G.get(catOf(d.categoryId).group)?.name ?? '', d.events, d.minutes, f1((d.minutes / (t?.minutes || 1)) * 100), d.machines.join(' ')])]);
     toast('Exported top details');
+  };
+  const exportLog = () => {
+    if (!v) return;
+    downloadCsv(`molding_stop_events_${v.range.from}_${v.range.to}.csv`, [['Date', 'Shift', 'Start', 'Machine', 'Product', 'Category', 'Group', 'Detail', 'Minutes'],
+      ...v.byMachine.flatMap((m) => m.occurrences.map((o) => [o.date, 'S' + o.shift, o.time, 'MC ' + o.machineNo, m.productName ?? '', catOf(o.categoryId).short, G.get(catOf(o.categoryId).group)?.name ?? '', o.detail, o.minutes]))
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])))]);
+    toast('Exported stop events');
   };
   const detailRows = (v?.details ?? []).map((d, i) => ({ ...d, rank: i + 1, share: (d.minutes / (t?.minutes || 1)) * 100 })).filter((d) => !tdQ || `${d.detail} ${catOf(d.categoryId).short}`.toLowerCase().includes(tdQ.toLowerCase()));
   let cumD = 0;
@@ -143,7 +150,7 @@ export function StopTimePage() {
             <div className="ch"><div><h3>Top details across all categories</h3><p>{v?.details.length ?? 0} active details · key = category + detail</p></div>
               <div style={{ display: 'flex', gap: 'var(--s-size-8)' }}>
                 <input className="srch" placeholder="Search detail or category…" style={{ width: 'var(--s-size-240)', margin: 0 }} value={tdQ} onChange={(e) => setTdQ(e.target.value)} aria-label="Search detail" />
-                {can(PERMISSIONS.exportStopTime) && <Menu label="Export ▾" disabled={!v || q.isError}><MenuItem onSelect={exportEvents}>Top details (CSV)</MenuItem></Menu>}
+                {can(PERMISSIONS.exportStopTime) && <Menu label="Export ▾" disabled={!v || q.isError}><MenuItem onSelect={exportEvents}>Top details (CSV)</MenuItem><MenuItem onSelect={exportLog}>Event log: date, shift, time (CSV)</MenuItem></Menu>}
               </div>
             </div>
             <div className="cb" style={{ padding: 'var(--s-size-12) 0 0' }}>
@@ -177,6 +184,8 @@ export function StopTimePage() {
                   expand={(m) => (
                     <div className="exl"><div className="h">MC {m.machineNo} · {m.productName} · {m.events} events · {fmt(m.minutes)} min</div>
                       {m.details.map((d) => <span key={d.categoryId + d.detail} style={{ display: 'contents' }}><span><span className="sw" style={{ background: tokenColor(catOf(d.categoryId).color) }} />{d.detail} <span className="fa">· {catOf(d.categoryId).short}</span></span><span className="n">{d.events}×</span><span className="n">{fmt(d.minutes)} min</span></span>)}
+                      <div className="h" style={{ gridColumn: '1 / -1' }}>When</div>
+                      {m.occurrences.map((o, i) => <span key={i} style={{ display: 'contents' }}><span><span className="sw" style={{ background: tokenColor(catOf(o.categoryId).color) }} />{o.date} · S{o.shift} · {o.time} <span className="fa">· {o.detail}</span></span><span className="n" /><span className="n">{fmt(o.minutes)} min</span></span>)}
                     </div>
                   )} />
               </div>
@@ -225,6 +234,23 @@ function LossCategoryBlock({ c, minutes, events, groupMinutes, details, topN }: 
 function GroupSeg({ pct, color, name, minutes }: { pct: number; color: string; name: string; minutes: number }) {
   const tip = useTipProps({ title: name, rows: [{ label: 'Minutes', value: fmt(minutes) }, { label: 'Share', value: f1(pct) + '%' }] });
   return <i style={{ width: `${pct}%`, background: color }} {...tip} aria-label={`${name} ${f1(pct)}%`} />;
+}
+
+/** Every merged stop event: production date, shift, first hour, machine, detail, minutes. */
+function EventLog({ title, rows, showMachine, color }: { title: string; rows: StopOccurrence[]; showMachine: boolean; color: string }) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? rows : rows.slice(0, 10);
+  return (
+    <div className="card" style={{ gridColumn: '1 / -1' }}><div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: color }} />{title}</h3><p>{rows.length} events · date, shift and start hour of each stop (a run across hours or a shift change = 1 event, listed at its first hour)</p></div></div>
+      <div className="cb">
+        {rows.length ? (
+          <div className="tw"><table><thead><tr><th>Date</th><th>Shift</th><th>Start</th>{showMachine && <th>Machine</th>}<th>Detail</th><th className="n">Min</th></tr></thead>
+            <tbody>{shown.map((o, i) => <tr key={`${o.date}|${o.shift}|${o.startMinuteOfDay}|${o.machineNo}|${o.detail}|${i}`}><td>{o.date}</td><td>S{o.shift}</td><td className="m">{o.time}</td>{showMachine && <td>MC {o.machineNo}</td>}<td title={o.detail}>{o.detail}</td><td className="n m">{fmt(o.minutes)}</td></tr>)}</tbody></table></div>
+        ) : <div className="empty">No events</div>}
+        <div className="ffoot"><span />{rows.length > 10 && <button className="lnk" type="button" onClick={() => setOpen((a) => !a)}>{open ? 'Show latest 10' : `Show all ${rows.length}`}</button>}</div>
+      </div>
+    </div>
+  );
 }
 
 function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mode: 'mc' | 'pt'; list: Grouped[]; catOf: (id: string) => StopCategoryRef; topN: number; initial: string | null; initialCat: string | null; back?: () => void }) {
@@ -297,6 +323,7 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
           <div className="ffoot"><span />{details.length > topN && !dq && <button className="lnk" type="button" onClick={() => setAll((a) => !a)}>{all ? `Show top ${topN}` : `Show all ${details.length}`}</button>}</div>
         </div>
       </div>
+      <EventLog title={`${labOf(g)} · ${C.short} event log`} rows={g.occurrences.filter((o) => o.categoryId === sc)} showMachine={mode === 'pt'} color={tokenColor(C.color)} />
     </div>
   );
 }
