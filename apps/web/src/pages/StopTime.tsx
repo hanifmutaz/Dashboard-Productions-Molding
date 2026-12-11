@@ -66,7 +66,7 @@ export function StopTimePage() {
   const exportLog = () => {
     if (!v) return;
     downloadCsv(`molding_stop_events_${v.range.from}_${v.range.to}.csv`, [['Date', 'Shift', 'Start', 'Machine', 'Product', 'Category', 'Group', 'Detail', 'Minutes'],
-      ...v.byMachine.flatMap((m) => m.occurrences.map((o) => [o.date, 'S' + o.shift, o.time, 'MC ' + o.machineNo, m.productName ?? '', catOf(o.categoryId).short, G.get(catOf(o.categoryId).group)?.name ?? '', o.detail, o.minutes]))
+      ...v.byMachine.flatMap((m) => (m.occurrences ?? []).map((o) => [o.date, 'S' + o.shift, o.time, 'MC ' + o.machineNo, m.productName ?? '', catOf(o.categoryId).short, G.get(catOf(o.categoryId).group)?.name ?? '', o.detail, o.minutes]))
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])))]);
     toast('Exported stop events');
   };
@@ -185,7 +185,7 @@ export function StopTimePage() {
                     <div className="exl"><div className="h">MC {m.machineNo} · {m.productName} · {m.events} events · {fmt(m.minutes)} min</div>
                       {m.details.map((d) => <span key={d.categoryId + d.detail} style={{ display: 'contents' }}><span><span className="sw" style={{ background: tokenColor(catOf(d.categoryId).color) }} />{d.detail} <span className="fa">· {catOf(d.categoryId).short}</span></span><span className="n">{d.events}×</span><span className="n">{fmt(d.minutes)} min</span></span>)}
                       <div className="h" style={{ gridColumn: '1 / -1' }}>When</div>
-                      {m.occurrences.map((o, i) => <span key={i} style={{ display: 'contents' }}><span><span className="sw" style={{ background: tokenColor(catOf(o.categoryId).color) }} />{o.date} · S{o.shift} · {o.time} <span className="fa">· {o.detail}</span></span><span className="n" /><span className="n">{fmt(o.minutes)} min</span></span>)}
+                      {(m.occurrences ?? []).map((o, i) => <span key={i} style={{ display: 'contents' }}><span><span className="sw" style={{ background: tokenColor(catOf(o.categoryId).color) }} />{o.date} · S{o.shift} · {o.time} <span className="fa">· {o.detail}</span></span><span className="n" /><span className="n">{fmt(o.minutes)} min</span></span>)}
                     </div>
                   )} />
               </div>
@@ -241,7 +241,7 @@ function EventLog({ title, rows, showMachine, color }: { title: string; rows: St
   const [open, setOpen] = useState(false);
   const shown = open ? rows : rows.slice(0, 10);
   return (
-    <div className="card" style={{ gridColumn: '1 / -1' }}><div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: color }} />{title}</h3><p>{rows.length} events · date, shift and start hour of each stop (a run across hours or a shift change = 1 event, listed at its first hour)</p></div></div>
+    <div className="card" style={{ marginTop: 'var(--s-size-14)' }}><div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: color }} />{title}</h3><p>{rows.length} events · date, shift and start hour of each stop (a run across hours or a shift change = 1 event, listed at its first hour)</p></div></div>
       <div className="cb">
         {rows.length ? (
           <div className="tw"><table><thead><tr><th>Date</th><th>Shift</th><th>Start</th>{showMachine && <th>Machine</th>}<th>Detail</th><th className="n">Min</th></tr></thead>
@@ -274,6 +274,7 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
   const t3 = details.slice(0, 3).reduce((a, d) => a + d.minutes, 0);
   const smy = details.length === 1 ? <>One detail · average <b>{fmt(cvM / Math.max(1, cvN))} min</b> per event</> : details.length > 3 ? <>Top 3 details = <b>{Math.round((t3 / (cvM || 1)) * 100)}%</b> of {C.short} time</> : details[0] ? <><b>{details[0].detail}</b> is the main cause at {Math.round((details[0].minutes / (cvM || 1)) * 100)}%</> : null;
   return (
+    <>
     <div className="g3 stp">
       <div className="card"><div className="ch"><div><h3>Stop time by {K}</h3><p>{list.length} {K}s · colours = top 5 categories, grey = others</p></div>{back && <button className="backlnk" type="button" onClick={back}>‹ Back to OEE breakdown</button>}</div>
         <div className="cb"><div className="fill">
@@ -323,7 +324,8 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
           <div className="ffoot"><span />{details.length > topN && !dq && <button className="lnk" type="button" onClick={() => setAll((a) => !a)}>{all ? `Show top ${topN}` : `Show all ${details.length}`}</button>}</div>
         </div>
       </div>
-      <EventLog title={`${labOf(g)} · ${C.short} event log`} rows={g.occurrences.filter((o) => o.categoryId === sc)} showMachine={mode === 'pt'} color={tokenColor(C.color)} />
     </div>
+    <EventLog title={`${labOf(g)} · ${C.short} event log`} rows={(g.occurrences ?? []).filter((o) => o.categoryId === sc)} showMachine={mode === 'pt'} color={tokenColor(C.color)} />
+    </>
   );
 }
