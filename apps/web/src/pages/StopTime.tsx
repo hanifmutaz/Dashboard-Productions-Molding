@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { PERMISSIONS, type LossGroup, type StopCategoryRef, type StopOccurrence, type StopTimeView } from '@mpd/contracts';
+import { PERMISSIONS, SHIFT_START_HOURS, type LossGroup, type StopCategoryRef, type StopOccurrence, type StopTimeView } from '@mpd/contracts';
 import { useSession } from '../lib/session';
 import { delta } from '../lib/status';
 import { f1, fmt, lblY, tokenColor } from '../lib/format';
@@ -31,6 +31,9 @@ export function StopTimePage() {
   const [tdQ, setTdQ] = useState('');
   const [lgOpen, setLgOpen] = useState<LossGroup[]>([]);
   useEffect(() => setInfo(s.disp.info), [s.disp.info]);
+  const [ov, setOv] = useState<{ cat: string; detail: string | null } | null>(null);
+  const [ovRef, scrollToOv] = useScrollToLog();
+  const pick = (c: string, detail: string | null) => { setOv({ cat: c, detail }); scrollToOv(); };
   const q = useMonitoring<StopTimeView>('stop-time', { group: group || undefined, category: cat || undefined, includeInfo: String(info) });
   const env = q.data, v = env?.data ?? null, t = v?.totals, p = v?.previous;
   const msg = emptyMsg(env);
@@ -38,6 +41,11 @@ export function StopTimePage() {
   const G = new Map((v?.groups ?? []).map((g) => [g.id, g]));
   const catOf = (id: string): StopCategoryRef => C.get(id) ?? { id, short: id, name: id, group: 'unmapped', color: 's-paint-94a3b8', infoOnly: false, oeeBucket: '-' };
   const PL = s.disp.pareto;
+  // Overview breakdown: the picked category (or one of its details) across all machines, oldest first.
+  const dayMin = (m: number) => (m - SHIFT_START_HOURS[0] * 60 + 1440) % 1440;
+  const ovRows = ov ? (v?.byMachine ?? []).flatMap((m) => m.occurrences ?? [])
+    .filter((o) => o.categoryId === ov.cat && (ov.detail === null || o.detail === ov.detail))
+    .sort((a, b) => a.date.localeCompare(b.date) || dayMin(a.startMinuteOfDay) - dayMin(b.startMinuteOfDay) || a.machineNo.localeCompare(b.machineNo, undefined, { numeric: true })) : [];
   const vs = p ? <span className="fa">vs previous {v?.range.days} days</span> : null;
 
   const pareto = () => {
@@ -50,7 +58,7 @@ export function StopTimePage() {
           cum += r.minutes;
           const cp = (cum / tot) * 100, sh = (r.minutes / tot) * 100, cut = !cutDone && cp >= PL, c = catOf(r.categoryId);
           if (cut) cutDone = true;
-          return <ParetoRow key={r.categoryId} c={c} r={r} sh={sh} cp={cp} cut={cut} mx={mx} sel={cat === r.categoryId} groupName={G.get(c.group)?.name ?? ''} onClick={() => { setCat(cat === r.categoryId ? '' : r.categoryId); setGroup(''); }} />;
+          return <ParetoRow key={r.categoryId} c={c} r={r} sh={sh} cp={cp} cut={cut} mx={mx} sel={ov?.cat === r.categoryId} groupName={G.get(c.group)?.name ?? ''} onClick={() => pick(r.categoryId, null)} />;
         })}
         <div className="hpn">Dashed line = {PL}% cumulative cut-off</div>
       </div>
@@ -115,8 +123,8 @@ export function StopTimePage() {
           right={<div className="legend">{(v?.groups ?? []).filter((g) => g.id !== 'unmapped').map((g) => <span key={g.id}><i style={{ background: tokenColor(g.color) }} />{g.name}</span>)}</div>} />
         {tab === 'stop-0' && (
           <div className="pane on"><div className="g2">
-            <div className="card"><div className="ch"><div><h3>Pareto by category</h3><p>Sorted by minutes · cumulative % in the last column · click a row to filter that category</p></div></div><div className="cb">{v ? pareto() : <div className="empty">{msg}</div>}</div></div>
-            <div className="card"><div className="ch"><div><h3>Loss groups</h3><p>Categories rolled up into loss groups (Master Data)</p></div>
+            <div className="card"><div className="ch"><div><h3>Pareto by category</h3><p>Sorted by minutes · cumulative % in the last column · click a row to see when it happened</p></div></div><div className="cb">{v ? pareto() : <div className="empty">{msg}</div>}</div></div>
+            <div className="card"><div className="ch"><div><h3>Loss groups</h3><p>Categories rolled up into loss groups (Master Data) · expand, then click a category or detail to see when it happened</p></div>
 </div>
               <div className="cb">
                 <div className="gbar">{(v?.byGroup ?? []).map((g) => <GroupSeg key={g.group} pct={(g.minutes / (t?.minutes || 1)) * 100} color={tokenColor(G.get(g.group)?.color ?? 's-paint-94a3b8')} name={G.get(g.group)?.name ?? g.group} minutes={g.minutes} />)}</div>
@@ -126,7 +134,7 @@ export function StopTimePage() {
                     return (
                       <Fragment key={g.group}>
                         <tr><td><button type="button" className="lgtog" aria-expanded={open} title={open ? 'Hide categories and details' : 'Show categories and details'} onClick={() => setLgOpen(open ? lgOpen.filter((x) => x !== g.group) : [...lgOpen, g.group])}><span className="chev" aria-hidden="true">{open ? '⌄' : '›'}</span><span className="sw" style={{ background: tokenColor(G.get(g.group)?.color ?? '') }} />{G.get(g.group)?.name} <span className="fa">· {g.categories} cat.</span></button></td><td className="n m">{fmt(g.events)}×</td><td className="n m"><b>{fmt(g.minutes)}</b> min</td><td className="n m">{Math.round((g.minutes / (t?.minutes || 1)) * 100)}%</td></tr>
-                        {open && v && <tr className="lgrow"><td colSpan={4}><LossGroupDetail v={v} group={g.group} groupMinutes={g.minutes} catOf={catOf} topN={s.disp.topN} /></td></tr>}
+                        {open && v && <tr className="lgrow"><td colSpan={4}><LossGroupDetail v={v} group={g.group} groupMinutes={g.minutes} catOf={catOf} topN={s.disp.topN} picked={ov} onPick={pick} /></td></tr>}
                       </Fragment>
                     );
                   })}
@@ -135,6 +143,11 @@ export function StopTimePage() {
               </div>
             </div>
           </div>
+            {ov && ovRows.length > 0 && (
+              <div ref={ovRef} tabIndex={-1} className="card stlog">
+                <EventLog key={`${ov.cat}|${ov.detail ?? ''}`} title={`${ov.detail ?? catOf(ov.cat).short} event log · all machines`} rows={ovRows} color={tokenColor(catOf(ov.cat).color)} filtered={ov.detail !== null} onClear={() => setOv({ cat: ov.cat, detail: null })} />
+              </div>
+            )}
           </div>
         )}
         {(tab === 'stop-1' || tab === 'stop-2') && (
@@ -212,20 +225,21 @@ function ParetoRow({ c, r, sh, cp, cut, mx, sel, groupName, onClick }: { c: Stop
   );
 }
 /** Loss groups ▸ expanded: the group's categories, each with its stop details (detail · events · minutes · share of the category). */
-function LossGroupDetail({ v, group, groupMinutes, catOf, topN }: { v: StopTimeView; group: LossGroup; groupMinutes: number; catOf: (id: string) => StopCategoryRef; topN: number }) {
+type Picked = { cat: string; detail: string | null } | null;
+function LossGroupDetail({ v, group, groupMinutes, catOf, topN, picked, onPick }: { v: StopTimeView; group: LossGroup; groupMinutes: number; catOf: (id: string) => StopCategoryRef; topN: number; picked: Picked; onPick: (cat: string, detail: string | null) => void }) {
   const cats = v.byCategory.filter((c) => catOf(c.categoryId).group === group && c.minutes > 0).sort((a, b) => b.minutes - a.minutes);
   if (!cats.length) return <div className="empty">No stop time in this group</div>;
-  return <div className="lgd">{cats.map((c) => <LossCategoryBlock key={c.categoryId} c={catOf(c.categoryId)} minutes={c.minutes} events={c.events} groupMinutes={groupMinutes} details={v.details.filter((d) => d.categoryId === c.categoryId).sort((a, b) => b.minutes - a.minutes)} topN={topN} />)}</div>;
+  return <div className="lgd">{cats.map((c) => <LossCategoryBlock key={c.categoryId} c={catOf(c.categoryId)} minutes={c.minutes} events={c.events} groupMinutes={groupMinutes} details={v.details.filter((d) => d.categoryId === c.categoryId).sort((a, b) => b.minutes - a.minutes)} topN={topN} picked={picked?.cat === c.categoryId ? picked : null} onPick={(d) => onPick(c.categoryId, d)} />)}</div>;
 }
-function LossCategoryBlock({ c, minutes, events, groupMinutes, details, topN }: { c: StopCategoryRef; minutes: number; events: number; groupMinutes: number; details: StopTimeView['details']; topN: number }) {
+function LossCategoryBlock({ c, minutes, events, groupMinutes, details, topN, picked, onPick }: { c: StopCategoryRef; minutes: number; events: number; groupMinutes: number; details: StopTimeView['details']; topN: number; picked: Picked; onPick: (detail: string | null) => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? details : details.slice(0, topN);
   return (
     <div className="lgc">
-      <div className="lgch"><span className="nm" title={c.name}><span className="sw" style={{ background: tokenColor(c.color) }} />{c.short}</span><span className="v">{fmt(events)}×</span><span className="v m">{fmt(minutes)} min</span><span className="v">{Math.round((minutes / (groupMinutes || 1)) * 100)}%</span></div>
+      <button type="button" className={`lgch${picked && picked.detail === null ? ' sel' : ''}`} onClick={() => onPick(null)}><span className="nm" title={c.name}><span className="sw" style={{ background: tokenColor(c.color) }} />{c.short}</span><span className="v">{fmt(events)}×</span><span className="v m">{fmt(minutes)} min</span><span className="v">{Math.round((minutes / (groupMinutes || 1)) * 100)}%</span></button>
       {shown.map((d) => (
-        <div key={d.detail} className="lgdr"><span className="nm" title={d.detail}>{d.detail}</span><span className="v">{fmt(d.events)}×</span><span className="v m">{fmt(d.minutes)} min</span><span className="v">{Math.round((d.minutes / (minutes || 1)) * 100)}%</span>
-          <span className="bar"><i style={{ width: `${(d.minutes / (minutes || 1)) * 100}%`, background: tokenColor(c.color) }} /></span></div>
+        <button key={d.detail} type="button" className={`lgdr${picked?.detail === d.detail ? ' sel' : ''}`} onClick={() => onPick(d.detail)}><span className="nm" title={d.detail}>{d.detail}</span><span className="v">{fmt(d.events)}×</span><span className="v m">{fmt(d.minutes)} min</span><span className="v">{Math.round((d.minutes / (minutes || 1)) * 100)}%</span>
+          <span className="bar"><i style={{ width: `${(d.minutes / (minutes || 1)) * 100}%`, background: tokenColor(c.color) }} /></span></button>
       ))}
       {details.length > topN && <button className="lnk" type="button" onClick={() => setAll((a) => !a)}>{all ? `Show top ${topN}` : `Show all ${details.length} details`}</button>}
     </div>
@@ -234,6 +248,19 @@ function LossCategoryBlock({ c, minutes, events, groupMinutes, details, topN }: 
 function GroupSeg({ pct, color, name, minutes }: { pct: number; color: string; name: string; minutes: number }) {
   const tip = useTipProps({ title: name, rows: [{ label: 'Minutes', value: fmt(minutes) }, { label: 'Share', value: f1(pct) + '%' }] });
   return <i style={{ width: `${pct}%`, background: color }} {...tip} aria-label={`${name} ${f1(pct)}%`} />;
+}
+
+/** Ref for the breakdown card plus a trigger that brings it into view. */
+function useScrollToLog() {
+  // A counter, so clicking the same row again scrolls again.
+  const [jump, setJump] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!jump) return;
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }, [jump]);
+  return [ref, () => setJump((n) => n + 1)] as const;
 }
 
 /** Breakdown of every merged stop event: when it happened, on which machine and product, and for how long. */
@@ -272,16 +299,8 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
   const [all, setAll] = useState(false);
   const [dq, setDq] = useState('');
   const [selD, setSelD] = useState<string | null>(null);
-  // Bumped on every "show me the events" click, so clicking the same detail again scrolls again.
-  const [jump, setJump] = useState(0);
-  const logRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!jump) return;
-    const el = logRef.current;
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  }, [jump]);
-  const showEvents = (detail: string | null) => { setSelD(detail); setJump((n) => n + 1); };
+  const [logRef, scrollToLog] = useScrollToLog();
+  const showEvents = (detail: string | null) => { setSelD(detail); scrollToLog(); };
   const sc = selC && g.categories[selC] !== undefined ? selC : cats[0]?.[0] ?? '';
   const C = catOf(sc), cvM = g.categories[sc] ?? 0;
   const details = g.details.filter((d) => d.categoryId === sc);
