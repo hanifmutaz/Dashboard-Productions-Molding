@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { PERMISSIONS, type LossGroup, type StopCategoryRef, type StopOccurrence, type StopTimeView } from '@mpd/contracts';
 import { useSession } from '../lib/session';
 import { delta } from '../lib/status';
-import { f1, fmt, tokenColor } from '../lib/format';
+import { f1, fmt, lblY, tokenColor } from '../lib/format';
 import { BarList, RankList } from '../components/charts';
 import { EmptyDeck, Kpi, SkelDeck } from '../components/kpi';
 import { DataTable, Pager, downloadCsv } from '../components/table';
@@ -66,7 +66,7 @@ export function StopTimePage() {
   const exportLog = () => {
     if (!v) return;
     downloadCsv(`molding_stop_events_${v.range.from}_${v.range.to}.csv`, [['Date', 'Shift', 'Start', 'Machine', 'Product', 'Category', 'Group', 'Detail', 'Minutes'],
-      ...v.byMachine.flatMap((m) => (m.occurrences ?? []).map((o) => [o.date, 'S' + o.shift, o.time, 'MC ' + o.machineNo, m.productName ?? '', catOf(o.categoryId).short, G.get(catOf(o.categoryId).group)?.name ?? '', o.detail, o.minutes]))
+      ...v.byMachine.flatMap((m) => (m.occurrences ?? []).map((o) => [o.date, 'S' + o.shift, o.time, 'MC ' + o.machineNo, o.productName ?? '', catOf(o.categoryId).short, G.get(catOf(o.categoryId).group)?.name ?? '', o.detail, o.minutes]))
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])))]);
     toast('Exported stop events');
   };
@@ -236,20 +236,29 @@ function GroupSeg({ pct, color, name, minutes }: { pct: number; color: string; n
   return <i style={{ width: `${pct}%`, background: color }} {...tip} aria-label={`${name} ${f1(pct)}%`} />;
 }
 
-/** Every merged stop event: production date, shift, first hour, machine, detail, minutes. */
-function EventLog({ title, rows, showMachine, color }: { title: string; rows: StopOccurrence[]; showMachine: boolean; color: string }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? rows : rows.slice(0, 10);
+/** Breakdown of every merged stop event: when it happened, on which machine and product, and for how long. */
+function EventLog({ title, rows, color, filtered, onClear }: { title: string; rows: StopOccurrence[]; color: string; filtered: boolean; onClear: () => void }) {
+  const numbered = rows.map((o, i) => ({ ...o, no: i + 1 }));
+  const total = rows.reduce((a, o) => a + o.minutes, 0);
   return (
-    <div className="card" style={{ marginTop: 'var(--s-size-14)' }}><div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: color }} />{title}</h3><p>{rows.length} events · date, shift and start hour of each stop (a run across hours or a shift change = 1 event, listed at its first hour)</p></div></div>
-      <div className="cb">
-        {rows.length ? (
-          <div className="tw"><table><thead><tr><th>Date</th><th>Shift</th><th>Start</th>{showMachine && <th>Machine</th>}<th>Detail</th><th className="n">Min</th></tr></thead>
-            <tbody>{shown.map((o, i) => <tr key={`${o.date}|${o.shift}|${o.startMinuteOfDay}|${o.machineNo}|${o.detail}|${i}`}><td>{o.date}</td><td>S{o.shift}</td><td className="m">{o.time}</td>{showMachine && <td>MC {o.machineNo}</td>}<td title={o.detail}>{o.detail}</td><td className="n m">{fmt(o.minutes)}</td></tr>)}</tbody></table></div>
-        ) : <div className="empty">No events</div>}
-        <div className="ffoot"><span />{rows.length > 10 && <button className="lnk" type="button" onClick={() => setOpen((a) => !a)}>{open ? 'Show latest 10' : `Show all ${rows.length}`}</button>}</div>
+    <>
+      <div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: color }} />{title}</h3><p>{rows.length} events · {fmt(total)} min · a run across consecutive hours = 1 event, listed at its start hour</p></div>
+        {filtered && <button className="lnk" type="button" onClick={onClear}>Show all details</button>}
       </div>
-    </div>
+      <div className="cb" style={{ padding: 'var(--s-size-12) 0 0' }}>
+        <DataTable rows={numbered} rowKey={(o) => String(o.no)} sort={{ k: 'no', asc: true }} pageSize={25} empty="No events"
+          footer={(pg) => <div className="tfoot"><span>Showing {pg.from}–{pg.to} of {pg.total}</span><Pager page={pg.page} pages={pg.pages} go={pg.go} /></div>}
+          cols={[
+            { k: 'no', h: 'No', n: true, cl: 'm fa' },
+            { k: 'date', h: 'Date', sv: (o) => `${o.date} ${String(o.no).padStart(6, '0')}`, f: (o) => lblY(o.date) },
+            { k: 'time', h: 'Shift · Start', cl: 'm mu', f: (o) => `S${o.shift} · ${o.time}` },
+            { k: 'machineNo', h: 'Machine', sv: (o) => Number(o.machineNo) || o.machineNo, f: (o) => `MC ${o.machineNo}` },
+            { k: 'productName', h: 'Product', f: (o) => o.productName ?? '—' },
+            { k: 'detail', h: 'Detail' },
+            { k: 'minutes', h: 'Duration (min)', n: true, cl: 'm', f: (o) => <b>{fmt(o.minutes)}</b> },
+          ]} />
+      </div>
+    </>
   );
 }
 
@@ -262,10 +271,23 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
   const [selC, setSelC] = useState<string | null>(initialCat);
   const [all, setAll] = useState(false);
   const [dq, setDq] = useState('');
+  const [selD, setSelD] = useState<string | null>(null);
+  // Bumped on every "show me the events" click, so clicking the same detail again scrolls again.
+  const [jump, setJump] = useState(0);
+  const logRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!jump) return;
+    const el = logRef.current;
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }, [jump]);
+  const showEvents = (detail: string | null) => { setSelD(detail); setJump((n) => n + 1); };
   const sc = selC && g.categories[selC] !== undefined ? selC : cats[0]?.[0] ?? '';
   const C = catOf(sc), cvM = g.categories[sc] ?? 0;
   const details = g.details.filter((d) => d.categoryId === sc);
   const cvN = details.reduce((a, d) => a + d.events, 0);
+  const sd = details.some((d) => d.detail === selD) ? selD : null;
+  const logRows = (g.occurrences ?? []).filter((o) => o.categoryId === sc && (sd === null || o.detail === sd));
   const shown = dq ? details.filter((d) => d.detail.toLowerCase().includes(dq.toLowerCase())) : all ? details : details.slice(0, topN);
   const totals = new Map<string, number>();
   list.forEach((x) => Object.entries(x.categories).forEach(([c, m]) => totals.set(c, (totals.get(c) ?? 0) + m)));
@@ -282,7 +304,7 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
             const oth = Object.entries(x.categories).filter(([c]) => !top5.includes(c)).reduce((a, [, v]) => a + v, 0);
             return (
               <button key={keyOf(x)} type="button" className={`br${keyOf(x) === keyOf(g) ? ' sel' : ''}`} style={{ ['--kw' as string]: mode === 'mc' ? 'var(--s-size-58)' : 'var(--s-size-150)', ['--vw' as string]: 'var(--s-size-74)' }} aria-pressed={keyOf(x) === keyOf(g)}
-                onClick={() => { setSelK(keyOf(x)); setSelC(null); setAll(false); setDq(''); }}>
+                onClick={() => { setSelK(keyOf(x)); setSelC(null); setSelD(null); setAll(false); setDq(''); }}>
                 <span className="bk">{labOf(x)}</span>
                 <span className="bt">{top5.filter((c) => x.categories[c]).map((c) => <i key={c} style={{ width: `${(x.categories[c]! / mx) * 100}%`, background: tokenColor(catOf(c).color) }} />)}{oth > 0 && <i style={{ width: `${(oth / mx) * 100}%`, background: 'var(--s-paint-cbd5e1)' }} />}</span>
                 <span className="bv">{fmt(x.minutes)} m</span>
@@ -299,7 +321,7 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
           <div className="hd"><span>Category</span><span>Events</span><span>Min</span><span>Share</span></div>
           <div className="fill">
             {cats.map(([c, m]) => (
-              <button key={c} type="button" className={`rw${c === sc ? ' sel' : ''}`} aria-pressed={c === sc} onClick={() => { setSelC(c); setAll(false); setDq(''); }}>
+              <button key={c} type="button" className={`rw${c === sc ? ' sel' : ''}`} aria-pressed={c === sc} onClick={() => { setSelC(c); setSelD(null); setAll(false); setDq(''); }}>
                 <span className="nm" title={catOf(c).name}><span className="sw" style={{ background: tokenColor(catOf(c).color) }} />{catOf(c).short}</span>
                 <span className="v">{g.details.filter((d) => d.categoryId === c).reduce((a, d) => a + d.events, 0)}×</span><span className="v m">{fmt(m)}</span><span className="v">{Math.round((m / (g.minutes || 1)) * 100)}%</span>
                 <span className="bar"><i style={{ width: `${(m / (g.minutes || 1)) * 100}%`, background: tokenColor(catOf(c).color) }} /></span>
@@ -308,24 +330,26 @@ function GroupPanel({ mode, list, catOf, topN, initial, initialCat, back }: { mo
           </div>
         </div>
       </div>
-      <div className="card"><div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: tokenColor(C.color) }} />{C.short} · {fmt(cvM)} min</h3><p>{details.length} details occurred · {cvN} events · {Math.round((cvM / (g.minutes || 1)) * 100)}% of {labOf(g)}</p></div></div>
+      <div className="card"><div className="ch"><div style={{ minWidth: 0 }}><h3><span className="sw" style={{ background: tokenColor(C.color) }} />{C.short} · {fmt(cvM)} min</h3><p>{details.length} details occurred · {cvN} events · {Math.round((cvM / (g.minutes || 1)) * 100)}% of {labOf(g)}</p></div>{cvN > 0 && <button className="lnk" type="button" onClick={() => showEvents(null)}>View all events ↓</button>}</div>
         <div className="cb">
           <div className="sum">{smy}</div>
           {details.length > 15 && <input className="srch" placeholder={`Search ${details.length} details…`} value={dq} onChange={(e) => setDq(e.target.value)} aria-label="Search details" />}
           <div className="hd det"><span>#</span><span style={{ textAlign: 'left' }}>Detail</span><span>Events</span><span>Min</span><span>Share</span></div>
           <div className="fill">
             {shown.length ? shown.map((d) => (
-              <div key={d.detail} className="rw det">
+              <button key={d.detail} type="button" className={`rw det${sd === d.detail ? ' sel' : ''}`} aria-pressed={sd === d.detail} title={`Show when “${d.detail}” happened`} onClick={() => showEvents(d.detail)}>
                 <span className="rk">{details.indexOf(d) + 1}</span><span className="nm" title={d.detail}>{d.detail}</span><span className="v">{d.events}×</span><span className="v m">{fmt(d.minutes)}</span><span className="v">{Math.round((d.minutes / (cvM || 1)) * 100)}%</span>
                 <span className="bar"><i style={{ width: `${(d.minutes / (cvM || 1)) * 100}%`, background: tokenColor(C.color) }} /></span>
-              </div>
+              </button>
             )) : <div className="empty">No detail matches</div>}
           </div>
           <div className="ffoot"><span />{details.length > topN && !dq && <button className="lnk" type="button" onClick={() => setAll((a) => !a)}>{all ? `Show top ${topN}` : `Show all ${details.length}`}</button>}</div>
         </div>
       </div>
     </div>
-    <EventLog title={`${labOf(g)} · ${C.short} event log`} rows={(g.occurrences ?? []).filter((o) => o.categoryId === sc)} showMachine={mode === 'pt'} color={tokenColor(C.color)} />
+    <div ref={logRef} tabIndex={-1} className="card stlog">
+      <EventLog key={`${keyOf(g)}|${sc}|${sd ?? ''}`} title={`${labOf(g)} · ${sd ?? C.short} event log`} rows={logRows} color={tokenColor(C.color)} filtered={sd !== null} onClear={() => setSelD(null)} />
+    </div>
     </>
   );
 }

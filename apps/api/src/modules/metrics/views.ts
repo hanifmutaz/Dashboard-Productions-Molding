@@ -204,7 +204,7 @@ function occurrencesOf(evs: Ev[]): StopOccurrence[] {
   const origin = SHIFT_START_HOURS[0] * 60;
   const rel = (m: number) => (m - origin + 1440) % 1440;
   return evs
-    .map((e) => ({ date: e.date, shift: e.shift, startMinuteOfDay: e.startMinuteOfDay, time: `${pad(Math.floor(e.startMinuteOfDay / 60))}:00`, machineNo: e.machineNo, categoryId: e.cat.id, detail: e.detail, minutes: e.minutes }))
+    .map((e) => ({ date: e.date, shift: e.shift, startMinuteOfDay: e.startMinuteOfDay, time: `${pad(Math.floor(e.startMinuteOfDay / 60))}:00`, machineNo: e.machineNo, productName: e.productName, categoryId: e.cat.id, detail: e.detail, minutes: e.minutes }))
     .sort((a, b) => a.date.localeCompare(b.date) || rel(a.startMinuteOfDay) - rel(b.startMinuteOfDay) || machineSort(a.machineNo, b.machineNo));
 }
 const catMinutes = (evs: Ev[]) => evs.reduce<Record<string, number>>((o, e) => ((o[e.cat.id] = (o[e.cat.id] ?? 0) + e.minutes), o), {});

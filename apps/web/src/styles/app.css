@@ -279,6 +279,7 @@ tr.ex td{background:var(--surface-2)!important;height:auto;padding:0;white-space
 .stp>.card{height:var(--s-size-560);display:flex;flex-direction:column;min-width:0}
 .stp>.card>.cb{flex:1;min-height:0;display:flex;flex-direction:column}
 .stp .fill{flex:1;min-height:0;overflow-y:auto;padding-right:var(--s-size-4)}
+.stlog{margin-top:var(--s-size-14);scroll-margin-top:calc(var(--top) + var(--s-size-14))}
 .sum{background:var(--surface-2);border-radius:var(--r-sm);padding:var(--s-size-7) var(--s-size-10);font-size:var(--s-size-12p5);color:var(--muted);margin-bottom:var(--s-size-8)}
 .sum b{color:var(--ink);font-weight:var(--c-font-weight-600)}
 .hd,.rw{display:grid;grid-template-columns:minmax(0,1fr) var(--s-size-48) var(--s-size-62) var(--s-size-44);gap:var(--s-size-8);align-items:center}
