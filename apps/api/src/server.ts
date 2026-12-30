@@ -48,6 +48,7 @@ const app = createApp({
   tzOffsetMinutes,
   version: process.env.npm_package_version ?? '1.0.0',
   employeePhotoDir: config.EMPLOYEE_PHOTO_DIR || undefined,
+  helpdesk: config.PROJECTDESK_URL && config.PROJECTDESK_API_KEY ? { url: config.PROJECTDESK_URL, key: config.PROJECTDESK_API_KEY } : undefined,
   webDist: config.WEB_DIST ?? path.resolve(here, '../../web/dist'),
 });
 

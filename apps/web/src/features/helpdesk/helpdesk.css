@@ -1,0 +1,25 @@
+.modal:has(.hd-col){width:min(560px,100%)}
+.hd-col{display:flex;flex-direction:column;gap:12px}
+.hd-col>.seg{display:flex}
+.hd-col>.seg button{flex:1}
+.hd-field{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.hd-field input,.hd-field textarea,.hd-reply input{width:100%;padding:8px 10px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink-2);font:inherit;font-weight:400}
+.hd-drop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px;border:1px dashed var(--line-2);border-radius:var(--r);color:var(--muted);text-align:center;cursor:pointer}
+.hd-drop:hover,.hd-drop:focus-within{border-color:var(--primary)}
+.hd-file{position:absolute;width:1px;height:1px;opacity:0}
+.hd-preview{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:var(--r)}
+.hd-preview img{max-width:100%;max-height:176px}
+.hd-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.hd-hint{display:block;font-size:12px;color:var(--muted)}
+.hd-error{margin:0;color:var(--bad)}
+.hd-back{align-self:flex-start}
+.hd-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:none;color:inherit;text-align:left}
+.hd-item:hover{border-color:var(--primary)}
+.hd-thread{display:flex;flex-direction:column;gap:8px;margin:0;padding:12px 0 0;border-top:1px solid var(--line);list-style:none}
+.hd-event{text-align:center;font-size:12px;color:var(--muted)}
+.hd-msg{display:flex;flex-direction:column;align-items:flex-start;max-width:85%}
+.hd-msg p{margin:0;padding:7px 11px;border-radius:var(--r);background:var(--surface-3);white-space:pre-wrap;overflow-wrap:anywhere}
+.hd-msg.mine{align-self:flex-end;align-items:flex-end}
+.hd-msg.mine p{background:var(--primary);color:var(--s-on-brand)}
+.hd-confirm{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--r);background:var(--good-bg)}
+.hd-actions,.hd-reply{display:flex;gap:8px}

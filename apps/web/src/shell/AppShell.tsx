@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { PERMISSIONS, type Permission } from '@mpd/contracts';
 import { useSession } from '../lib/session';
+import { HelpdeskButton } from '../features/helpdesk/Helpdesk';
 import { useFilters } from '../lib/filters';
 import { PeriodFilter } from './PeriodFilter';
 import { shiftLabel } from '../lib/period';
@@ -172,6 +173,7 @@ export function AppShell() {
                 <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg><span className="tl">Kiosk</span>
               </button>
             )}
+            {!kiosk && <HelpdeskButton />}
             <button className="meav" type="button" title="My profile" onClick={() => void nav('/profile')}>{user ? initials(user.displayName) : '?'}</button>
           </div>
         </header>

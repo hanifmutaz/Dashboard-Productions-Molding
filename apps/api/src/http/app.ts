@@ -5,6 +5,7 @@ import type { Repos } from '../db/repos.js';
 import type { Logger } from '../logger.js';
 import type { ConmasSource } from '../modules/conmas/source.js';
 import { adminRoutes } from '../modules/admin/routes.js';
+import { helpdeskRoutes, type HelpdeskConfig } from '../modules/helpdesk/routes.js';
 import { authRoutes } from '../modules/auth/routes.js';
 import { healthRoutes } from '../modules/health/routes.js';
 import { kioskRoutes } from '../modules/kiosk/routes.js';
@@ -30,6 +31,7 @@ export interface AppDeps {
   version: string;
   webDist?: string;
   employeePhotoDir?: string;
+  helpdesk?: HelpdeskConfig;
   requiredMigrations?: string[];
   operationsPool?: pg.Pool;
 }
@@ -84,6 +86,7 @@ export function createApp(d: AppDeps): Express {
   api.use(kioskRoutes(d.repos, audit, d.cookieSecure));
   api.use(metricsRoutes(d.repos, d.conmas, cache, d.tzOffsetMinutes, d.employeePhotoDir, d.operationsPool));
   if (d.operationsPool) api.use(operationsRoutes(d.operationsPool, d.conmas, audit, d.repos));
+  api.use(helpdeskRoutes(d.helpdesk));
   api.use(systemMonitor.routes);
   api.use(() => {
     throw notFound('Endpoint');

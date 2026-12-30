@@ -29,6 +29,9 @@ const Schema = z
     SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).default(12),
     WEB_DIST: z.string().optional(),
     EMPLOYEE_PHOTO_DIR: z.string().trim().optional(),
+    // Helpdesk ProjectDesk (opsional). Kosong = tombol Bantuan disembunyikan.
+    PROJECTDESK_URL: z.union([z.literal(''), z.string().url()]).optional(),
+    PROJECTDESK_API_KEY: z.string().trim().optional(),
 
     APP_DB_HOST: z.string(),
     APP_DB_PORT: z.coerce.number().int().default(5432),
